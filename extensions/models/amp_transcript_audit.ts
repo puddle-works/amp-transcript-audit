@@ -3,7 +3,27 @@
  *
  * For one Amp thread, list by fixed patterns the destructive shell commands it ran or, given approval words, the human messages from one user that contain them, each with its time and message position.
  *
- * Output: One answer per run: the thread ID and title, what was looked for, how many messages were read, and the findings. A command finding: the message position (its 1-based place in the full export, m1 the first), the Amp message ID, its time, the patterns it matched (hard reset, discard, clean, rm -rf, branch delete, remote branch delete, force push, worktree remove, merge), the matching command quoted exactly with token- or key-like strings masked, and its result (done, error or cancelled; cancelled and errored commands are listed too). Merges: gh pr merge, and a git merge in a command that switches to main or master first, count as merges into main; every other git merge (not --abort or --continue) is listed as merge, branch not shown. A pattern counts only where a command starts (after ;, &&, ||, |, a newline or $(, with sudo, env assignments and git -C path allowed before it), so text inside quotes, echo, grep or heredoc bodies does not count. An approval finding: position, message ID, time, author, the words matched, and the message quoted exactly with tokens masked; a message is human only when it carries no relay or automation marker, and its author is its fromUserID or else the thread's creator. Plus one line of text per finding, which the recipe shows; Nothing matching was found in that thread. when there are none; and Thread T-… was not found or can't be read. with amp's reason and no stack trace for a thread that does not exist or cannot be read. Nothing unmasked is stored, and the export itself is not stored.
+ * Output: One answer per run: the thread ID and title, what was looked for,
+ * how many messages were read, and the findings. A command finding: the
+ * message position (its 1-based place in the full export, m1 the first), the
+ * Amp message ID, its time, the patterns it matched (hard reset, discard,
+ * clean, rm -rf, branch delete, remote branch delete, force push, worktree
+ * remove, merge), the matching command quoted exactly with token- or key-like
+ * strings masked, and its result (done, error or cancelled; cancelled and
+ * errored commands are listed too). Merges: gh pr merge, and a git merge in a
+ * command that switches to main or master first, count as merges into main;
+ * every other git merge (not --abort or --continue) is listed as merge, branch
+ * not shown. A pattern counts only where a command starts (after ;, &&, ||, |,
+ * a newline or $(, with sudo, env assignments and git -C path allowed before
+ * it), so text inside quotes, echo, grep or heredoc bodies does not count. An
+ * approval finding: position, message ID, time, author, the words matched, and
+ * the message quoted exactly with tokens masked; a message is human only when
+ * it carries no relay or automation marker, and its author is its fromUserID
+ * or else the thread's creator. Plus one line of text per finding, which the
+ * recipe shows; Nothing matching was found in that thread. when there are
+ * none; and Thread T-… was not found or can't be read. with amp's reason and
+ * no stack trace for a thread that does not exist or cannot be read. Nothing
+ * unmasked is stored, and the export itself is not stored.
  *
  * Out of scope:
  * - Judging whether a command was justified
@@ -259,7 +279,7 @@ export const model = {
   resources: {
     result: {
       description:
-        "One answer per run: the thread ID and title, what was looked for, how many messages were read, and the findings. A command finding: the message position (its 1-based place in the full export, m1 the first), the Amp message ID, its time, the patterns it matched (hard reset, discard, clean, rm -rf, branch delete, remote branch delete, force push, worktree remove, merge), the matching command quoted exactly with token- or key-like strings masked, and its result (done, error or cancelled; cancelled and errored commands are listed too). Merges: gh pr merge, and a git merge in a command that switches to main or master first, count as merges into main; every other git merge (not --abort or --continue) is listed as merge, branch not shown. A pattern counts only where a command starts (after ;, &&, ||, |, a newline or $(, with sudo, env assignments and git -C path allowed before it), so text inside quotes, echo, grep or heredoc bodies does not count. An approval finding: position, message ID, time, author, the words matched, and the message quoted exactly with tokens masked; a message is human only when it carries no relay or automation marker, and its author is its fromUserID or else the thread's creator. Plus one line of text per finding, which the recipe shows; Nothing matching was found in that thread. when there are none; and Thread T-… was not found or can't be read. with amp's reason and no stack trace for a thread that does not exist or cannot be read. Nothing unmasked is stored, and the export itself is not stored.",
+        "One answer per run: the thread ID and title, what was looked for, how many messages were read, each finding (position, message ID, time, and the masked command or message) with its line of text, and the answer: every line, the agreed text when nothing matches, or why the thread could not be read.",
       schema: ResultSchema,
       lifetime: "infinite" as const,
       garbageCollection: 20,
