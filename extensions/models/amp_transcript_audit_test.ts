@@ -67,13 +67,25 @@ Deno.test("run arguments reject values of the wrong type", () => {
   }
 });
 
-Deno.test("every setting must be set", () => {
-  assertEquals(GlobalArgsSchema.safeParse({}).success, false);
+// Changed from the generated "every setting must be set": the spec says the
+// people setting is empty by default.
+Deno.test("people is empty by default", () => {
+  assertEquals(GlobalArgsSchema.parse({}), { people: "" });
   assertEquals(GlobalArgsSchema.safeParse(SETTINGS).success, true);
 });
 
 Deno.test("run writes one result resource with the arguments it ran with", async () => {
-  using runStub = stub(behaviour, "run", () => Promise.resolve([]));
+  // Changed from the generated stub, which returned []: run now returns the
+  // whole answer, and execute writes it with the arguments.
+  const answer = {
+    thread: "T-00000000-1111-2222-3333-444444444444",
+    title: "",
+    lookedFor: "destructive commands",
+    messagesRead: 0,
+    items: [],
+    answer: "Nothing matching was found in that thread.",
+  };
+  using runStub = stub(behaviour, "run", () => Promise.resolve(answer));
   const args = RunArgsSchema.parse(REQUIRED);
   const writes: Array<{ specName: string; data: Record<string, unknown> }> = [];
   const out = await model.methods.run.execute(args, {

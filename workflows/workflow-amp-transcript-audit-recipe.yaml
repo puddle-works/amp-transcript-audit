@@ -1,0 +1,28 @@
+id: 734f2a29-2c2f-4789-9c07-a4c7f3f9dd8f
+name: "@puddleworks/amp-transcript-audit-recipe"
+description: "List the destructive commands one Amp thread ran, without calling a model."
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "1m"
+  puddlerouterRecipe: '{"id":"amp-transcript-audit","extension":"@puddleworks/amp-transcript-audit","pattern":"destructive commands in thread (T-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?: ?[?.!]+)?","dataName":"result","inputs":{"thread":{"capture":1,"as":"word"}},"each":{"path":"items","line":"{text}"},"template":"{answer}","empty":"Nothing matching was found in that thread.","source":{"url":"http://127.0.0.1:3002/requests/26234150-c5db-4927-a458-4de35c2a6783","version":1}}'
+
+inputs:
+  type: object
+  properties:
+    thread:
+      type: string
+      description: "The Amp thread ID (T-…)"
+  required:
+    - thread
+
+jobs:
+  - name: main
+    steps:
+      - name: run
+        task:
+          type: model_method
+          modelIdOrName: amp-transcript-audit-model
+          methodName: run
+          inputs:
+            thread: ${{ inputs.thread }}

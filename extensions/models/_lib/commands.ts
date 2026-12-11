@@ -1,0 +1,362 @@
+/**
+ * Finds destructive shell commands by fixed patterns.
+ *
+ * A shell command line is split into simple commands at `;`, `&`, `&&`,
+ * `||`, `|`, newlines, `(`, `)`, `$(` and backticks, outside quotes. Heredoc
+ * bodies and `#` comments are skipped. A pattern counts only where a simple
+ * command starts, after `sudo`, `env`, variable assignments, shell words such
+ * as `do`, `then` and `!`, and similar wrappers, so text inside quotes, `echo` or `grep` never counts.
+ *
+ * @module
+ */
+
+/** One simple command: its exact text and its words with quotes removed. */
+export interface SimpleCommand {
+  /** The command exactly as written, trimmed. */
+  text: string;
+  /** Its words, unquoted. */
+  words: string[];
+}
+
+/** A destructive simple command and the patterns it matched. */
+export interface DestructiveCommand {
+  /** The pattern names, in a fixed order. */
+  patterns: string[];
+  /** The simple command, quoted exactly. */
+  quote: string;
+}
+
+/** Every pattern name, in the order findings list them. */
+export const PATTERNS = [
+  "hard reset",
+  "discard",
+  "clean",
+  "rm -rf",
+  "branch delete",
+  "remote branch delete",
+  "force push",
+  "worktree remove",
+  "merge into main",
+  "merge, branch not shown",
+] as const;
+
+/** Splits a command line into simple commands. */
+export function splitSimpleCommands(line: string): SimpleCommand[] {
+  const out: SimpleCommand[] = [];
+  const heredocs: string[] = [];
+  let start = 0;
+  let words: string[] = [];
+  let word = "";
+  let inWord = false;
+  let i = 0;
+
+  const endWord = () => {
+    if (inWord) words.push(word);
+    word = "";
+    inWord = false;
+  };
+  const endCommand = (end: number) => {
+    endWord();
+    let text = line.slice(start, end).trim();
+    if (text.endsWith("$")) text = text.slice(0, -1).trim();
+    if (words.length > 0 && words[words.length - 1] === "$") words.pop();
+    if (words.length > 0) out.push({ text, words });
+    words = [];
+  };
+  const skipHeredocs = (from: number): number => {
+    // `from` is the index just after a newline; skip each pending body.
+    let pos = from;
+    while (heredocs.length > 0) {
+      const delimiter = heredocs.shift() as string;
+      while (pos <= line.length) {
+        const nl = line.indexOf("\n", pos);
+        const lineEnd = nl === -1 ? line.length : nl;
+        const body = line.slice(pos, lineEnd);
+        pos = nl === -1 ? line.length + 1 : nl + 1;
+        if (body.replace(/^\t+/, "") === delimiter) break;
+      }
+    }
+    return Math.min(pos, line.length);
+  };
+
+  while (i < line.length) {
+    const c = line[i];
+    if (c === "\\" && i + 1 < line.length) {
+      if (line[i + 1] !== "\n") {
+        word += line[i + 1];
+        inWord = true;
+      }
+      i += 2;
+      continue;
+    }
+    if (c === "'") {
+      const close = line.indexOf("'", i + 1);
+      const end = close === -1 ? line.length : close;
+      word += line.slice(i + 1, end);
+      inWord = true;
+      i = end + 1;
+      continue;
+    }
+    if (c === '"') {
+      let j = i + 1;
+      while (j < line.length && line[j] !== '"') {
+        if (line[j] === "\\" && j + 1 < line.length) {
+          word += line[j + 1];
+          j += 2;
+          continue;
+        }
+        word += line[j];
+        j++;
+      }
+      inWord = true;
+      i = j + 1;
+      continue;
+    }
+    if (c === "#" && !inWord) {
+      const nl = line.indexOf("\n", i);
+      endCommand(i);
+      if (nl === -1) {
+        start = line.length;
+        break;
+      }
+      i = nl;
+      start = nl;
+      continue;
+    }
+    if (c === "<" && line[i + 1] === "<" && line[i + 2] !== "<") {
+      endWord();
+      let j = i + 2;
+      if (line[j] === "-") j++;
+      while (line[j] === " " || line[j] === "\t") j++;
+      const m = /^(['"]?)([A-Za-z0-9_.-]+)\1/.exec(line.slice(j));
+      if (m) {
+        heredocs.push(m[2]);
+        words.push("<<" + m[2]);
+        i = j + m[0].length;
+        continue;
+      }
+      i += 2;
+      continue;
+    }
+    if (c === "\n") {
+      endCommand(i);
+      i = heredocs.length > 0 ? skipHeredocs(i + 1) : i + 1;
+      start = i;
+      continue;
+    }
+    if (
+      c === ";" || c === "&" || c === "|" || c === "(" || c === ")" || c === "`"
+    ) {
+      if (c === "&" && (line[i - 1] === ">" || line[i + 1] === ">")) {
+        word += c;
+        inWord = true;
+        i++;
+        continue;
+      }
+      endCommand(i);
+      i++;
+      if ((c === "&" || c === "|") && line[i] === c) i++;
+      start = i;
+      continue;
+    }
+    if (c === " " || c === "\t") {
+      endWord();
+      i++;
+      continue;
+    }
+    word += c;
+    inWord = true;
+    i++;
+  }
+  endCommand(line.length);
+  return out;
+}
+
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const WRAPPERS = new Set([
+  "sudo",
+  "env",
+  "command",
+  "exec",
+  "nohup",
+  "time",
+  "xargs",
+]);
+/** Shell words that can come before a command without being one. */
+const RESERVED = new Set([
+  "do",
+  "then",
+  "else",
+  "elif",
+  "{",
+  "!",
+  "if",
+  "while",
+  "until",
+]);
+
+/** Drops wrappers and assignments before the program a simple command runs. */
+function program(words: string[]): string[] {
+  let w = words;
+  for (;;) {
+    if (w.length === 0) return w;
+    if (ASSIGNMENT.test(w[0])) {
+      w = w.slice(1);
+      continue;
+    }
+    if (RESERVED.has(w[0])) {
+      w = w.slice(1);
+      continue;
+    }
+    const name = w[0].split("/").pop() as string;
+    if (WRAPPERS.has(name)) {
+      w = w.slice(1);
+      while (w.length > 0 && (w[0].startsWith("-") || ASSIGNMENT.test(w[0]))) {
+        const flag = w[0];
+        w = w.slice(1);
+        if (name === "xargs" && /^-[IinLsP]$/.test(flag)) w = w.slice(1);
+        if (name === "sudo" && /^-[ugCDhpRrT]$/.test(flag)) w = w.slice(1);
+      }
+      continue;
+    }
+    return [name, ...w.slice(1)];
+  }
+}
+
+/** Splits `git [global options] sub args…` into the subcommand and its arguments. */
+function gitSub(args: string[]): { sub: string; rest: string[] } | null {
+  let i = 0;
+  while (i < args.length && args[i].startsWith("-")) {
+    if (
+      ["-C", "-c", "--git-dir", "--work-tree", "--namespace"].includes(args[i])
+    ) {
+      i += 2;
+    } else i++;
+  }
+  if (i >= args.length) return null;
+  return { sub: args[i], rest: args.slice(i + 1) };
+}
+
+/** The options before `--`, and the other words. */
+function parts(
+  rest: string[],
+): { opts: string[]; args: string[]; dashdash: string[] | null } {
+  const opts: string[] = [];
+  const args: string[] = [];
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--") return { opts, args, dashdash: rest.slice(i + 1) };
+    if (rest[i].startsWith("-") && rest[i] !== "-") opts.push(rest[i]);
+    else args.push(rest[i]);
+  }
+  return { opts, args, dashdash: null };
+}
+
+/** Whether a short-option cluster (`-xdf`) or a long option is present. */
+function has(opts: string[], short: string, long: string[]): boolean {
+  return opts.some((o) =>
+    long.some((l) => o === l || o.startsWith(l + "=")) ||
+    (short !== "" && /^-[A-Za-z]+$/.test(o) && o.slice(1).includes(short))
+  );
+}
+
+function gitPatterns(sub: string, rest: string[], onMain: boolean): string[] {
+  const { opts, args, dashdash } = parts(rest);
+  const found: string[] = [];
+  switch (sub) {
+    case "reset":
+      if (opts.includes("--hard")) found.push("hard reset");
+      break;
+    case "checkout": {
+      const newBranch = opts.some((o) =>
+        /^-[A-Za-z]*[bB]$/.test(o) || o === "--orphan"
+      );
+      const pathLike = args.some((a) =>
+        a === "." || /\.[A-Za-z][A-Za-z0-9]{0,5}$/.test(a)
+      );
+      if (
+        (dashdash !== null && dashdash.length > 0) ||
+        has(opts, "f", ["--force"]) ||
+        (!newBranch && (pathLike || args.length >= 2))
+      ) found.push("discard");
+      break;
+    }
+    case "restore": {
+      const staged = has(opts, "S", ["--staged"]);
+      const worktree = has(opts, "W", ["--worktree"]);
+      if (!staged || worktree) found.push("discard");
+      break;
+    }
+    case "clean":
+      if (has(opts, "f", ["--force"]) && !has(opts, "n", ["--dry-run"])) {
+        found.push("clean");
+      }
+      break;
+    case "branch": {
+      const force = has(opts, "f", ["--force"]);
+      if (has(opts, "D", []) || (has(opts, "d", ["--delete"]) && force)) {
+        found.push("branch delete");
+      }
+      break;
+    }
+    case "push":
+      if (
+        has(opts, "d", ["--delete"]) ||
+        args.slice(1).some((a) => a.startsWith(":") && a.length > 1)
+      ) found.push("remote branch delete");
+      if (
+        has(opts, "f", [
+          "--force",
+          "--force-with-lease",
+          "--force-if-includes",
+        ]) ||
+        args.slice(1).some((a) => a.startsWith("+"))
+      ) found.push("force push");
+      break;
+    case "worktree":
+      if (args[0] === "remove") found.push("worktree remove");
+      break;
+    case "merge":
+      if (!opts.some((o) => ["--abort", "--continue", "--quit"].includes(o))) {
+        found.push(onMain ? "merge into main" : "merge, branch not shown");
+      }
+      break;
+  }
+  return found;
+}
+
+function rmRecursiveForce(rest: string[]): boolean {
+  const { opts } = parts(rest);
+  return has(opts, "r", ["--recursive"]) || has(opts, "R", [])
+    ? has(opts, "f", ["--force"])
+    : false;
+}
+
+/** Finds each destructive simple command in a shell command line. */
+export function destructiveCommands(line: string): DestructiveCommand[] {
+  const found: DestructiveCommand[] = [];
+  let onMain = false;
+  for (const cmd of splitSimpleCommands(line)) {
+    const [name, ...args] = program(cmd.words);
+    let patterns: string[] = [];
+    if (name === "git") {
+      const g = gitSub(args);
+      if (g) {
+        patterns = gitPatterns(g.sub, g.rest, onMain);
+        if (g.sub === "checkout" || g.sub === "switch") {
+          const { args: targets } = parts(g.rest);
+          onMain = targets.length === 1 &&
+            (targets[0] === "main" || targets[0] === "master");
+        }
+      }
+    } else if (name === "rm") {
+      if (rmRecursiveForce(args)) patterns = ["rm -rf"];
+    } else if (name === "gh" && args[0] === "pr" && args[1] === "merge") {
+      patterns = ["merge into main"];
+    }
+    if (patterns.length > 0) {
+      const ordered = PATTERNS.filter((p) => patterns.includes(p));
+      found.push({ patterns: [...ordered], quote: cmd.text });
+    }
+  }
+  return found;
+}

@@ -5,6 +5,9 @@ description: "For one Amp thread, list by fixed patterns the destructive shell c
 repository: "https://github.com/puddle-works/amp-transcript-audit"
 license: MIT
 visibility: private
+labels:
+  - puddlerouter-recipe
+  - effects-read
 additionalFiles:
   - README.md
   - LICENSE
@@ -13,3 +16,4 @@ models:
   - amp_transcript_audit.ts
 workflows:
   - workflow-amp-transcript-audit.yaml
+  - workflow-amp-transcript-audit-recipe.yaml
