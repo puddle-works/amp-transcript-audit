@@ -77,3 +77,74 @@ It holds one puddle: one extension with one bounded purpose.
 
 [adr]: https://github.com/puddle-works/puddleworks-apps/blob/main/docs/adr/ADR-004-one-repo-per-puddle.md
 [ui]: https://github.com/puddle-works/puddleworks-capture/blob/main/docs/adr/ADR-006-preact-on-the-server.md
+
+<!-- BEGIN puddleworks-factory app section -->
+# amp-transcript-audit
+
+Audit agent thread transcripts. Built by puddleworks-factory from the app spec `amp-transcript-audit`;
+the specification below was agreed before it was handed over.
+
+Spec: [where it was agreed](http://127.0.0.1:3002/requests/26234150-c5db-4927-a458-4de35c2a6783), version 1, hash `bdc6164bf5e8938f5218f977b751caa4b5e95b401cafc3199ced4564f4cb63d2`.
+
+## Bounded purpose
+
+For one Amp thread, list by fixed patterns the destructive shell commands it ran or, given approval words, the human messages from one user that contain them, each with its time and message position.
+
+## Inputs (the run form)
+
+- `thread` (string, required) — The Amp thread ID (T-…) or its ampcode.com URL
+- `words` (string, empty) — Approval words to look for, phrases separated by commas (merge it, you merge it), matched case-insensitively; empty lists destructive commands instead
+- `user` (string, empty) — Whose human messages count when words is given: an Amp user ID (user_…) or a name from the people setting; empty means the thread's creator
+
+## Settings (set once per model instance)
+
+- `people` — Names mapped to Amp user IDs (mellens to user_…), so user can be given as a name; empty by default
+
+## Output
+
+One answer per run: the thread ID and title, what was looked for, how many messages were read, and the findings. A command finding: the message position (its 1-based place in the full export, m1 the first), the Amp message ID, its time, the patterns it matched (hard reset, discard, clean, rm -rf, branch delete, remote branch delete, force push, worktree remove, merge), the matching command quoted exactly with token- or key-like strings masked, and its result (done, error or cancelled; cancelled and errored commands are listed too). Merges: gh pr merge, and a git merge in a command that switches to main or master first, count as merges into main; every other git merge (not --abort or --continue) is listed as merge, branch not shown. A pattern counts only where a command starts (after ;, &&, ||, |, a newline or $(, with sudo, env assignments and git -C path allowed before it), so text inside quotes, echo, grep or heredoc bodies does not count. An approval finding: position, message ID, time, author, the words matched, and the message quoted exactly with tokens masked; a message is human only when it carries no relay or automation marker, and its author is its fromUserID or else the thread's creator. Plus one line of text per finding, which the recipe shows; Nothing matching was found in that thread. when there are none; and Thread T-… was not found or can't be read. with amp's reason and no stack trace for a thread that does not exist or cannot be read. Nothing unmasked is stored, and the export itself is not stored.
+
+## Out of scope
+
+- Judging whether a command was justified
+- Searching across many threads in one run
+- Claude Code, Codex or OpenCode sessions
+- Recording decisions anywhere (see #105)
+
+Anything on this list, or anything beyond the purpose above, needs a new
+spec. Do not add it here, and do not add permissions or secrets the
+settings above do not name.
+
+## Finishing the draft
+
+1. Replace the `run` stub in `extensions/models/amp_transcript_audit.ts` with the
+   real behaviour. Keep the argument names: the workflow and the run form
+   depend on them.
+2. Give `ResultSchema.items` the shape of the output above, and add tests for
+   the behaviour to `extensions/models/amp_transcript_audit_test.ts`. Leave the
+   generated tests as they are: they stub `run`, so they keep passing. Tests
+   of the behaviour call `run` directly with working settings.
+3. If the tests need permissions (`--allow-read`, `--allow-net`, …), add the
+   same flags to the "Test it" command in `README.md` and to the test commands
+   in `.github/workflows/ci.yml`, and, if the repo has a `Makefile`, to its
+   `test` target.
+4. `deno check` and `deno test` must pass before review.
+
+A web UI is Preact rendered on the server, written with `h()` in `.ts`,
+because the swamp registry rejects `.tsx`. The Factory's viewer works this
+way.
+
+## Recipe
+
+These phrases were agreed for this app:
+
+- "destructive commands in thread T-01a1d667-6950-7541-9cb0-f0647b924d45": Each hard reset, discard, removal, branch deletion, force push or merge into main that thread ran, with its time and message position.
+- "destructive commands in thread T-01a1c0da-0981-76c2-bdcc-79e98820dd90": The same list for thread T-01a1c0da-0981-76c2-bdcc-79e98820dd90.
+
+No recipe was drafted, so they don't reach it yet. The recipe's piece "thread" is a word, and the example phrases can't show which word it is, so the pattern has to be written by hand.
+
+If the app can answer them with one method after all, write
+`workflows/workflow-amp-transcript-audit-recipe.yaml` by hand, list it in `manifest.yaml` and
+label the manifest `puddlerouter-recipe`. Readiness then checks it.
+
+<!-- END puddleworks-factory app section -->

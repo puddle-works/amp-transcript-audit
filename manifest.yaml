@@ -1,0 +1,15 @@
+manifestVersion: 1
+name: "@puddleworks/amp-transcript-audit"
+version: "2026.12.11.1"
+description: "For one Amp thread, list by fixed patterns the destructive shell commands it ran or, given approval words, the human messages from one user that contain them, each with its time and message position."
+repository: "https://github.com/puddle-works/amp-transcript-audit"
+license: MIT
+visibility: private
+additionalFiles:
+  - README.md
+  - LICENSE
+  - amp-transcript-audit.app-definition.json
+models:
+  - amp_transcript_audit.ts
+workflows:
+  - workflow-amp-transcript-audit.yaml

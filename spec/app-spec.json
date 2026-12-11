@@ -1,0 +1,74 @@
+{
+  "apiVersion": "puddleworks.dev/app-spec/v1",
+  "kind": "AppSpec",
+  "name": "amp-transcript-audit",
+  "title": "Audit agent thread transcripts",
+  "specification": {
+    "purpose": "For one Amp thread, list by fixed patterns the destructive shell commands it ran or, given approval words, the human messages from one user that contain them, each with its time and message position.",
+    "inputs": [
+      {
+        "name": "thread",
+        "type": "string",
+        "description": "The Amp thread ID (T-…) or its ampcode.com URL",
+        "required": true
+      },
+      {
+        "name": "words",
+        "type": "string",
+        "description": "Approval words to look for, phrases separated by commas (merge it, you merge it), matched case-insensitively; empty lists destructive commands instead",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "user",
+        "type": "string",
+        "description": "Whose human messages count when words is given: an Amp user ID (user_…) or a name from the people setting; empty means the thread's creator",
+        "required": false,
+        "default": ""
+      }
+    ],
+    "output": "One answer per run: the thread ID and title, what was looked for, how many messages were read, and the findings. A command finding: the message position (its 1-based place in the full export, m1 the first), the Amp message ID, its time, the patterns it matched (hard reset, discard, clean, rm -rf, branch delete, remote branch delete, force push, worktree remove, merge), the matching command quoted exactly with token- or key-like strings masked, and its result (done, error or cancelled; cancelled and errored commands are listed too). Merges: gh pr merge, and a git merge in a command that switches to main or master first, count as merges into main; every other git merge (not --abort or --continue) is listed as merge, branch not shown. A pattern counts only where a command starts (after ;, &&, ||, |, a newline or $(, with sudo, env assignments and git -C path allowed before it), so text inside quotes, echo, grep or heredoc bodies does not count. An approval finding: position, message ID, time, author, the words matched, and the message quoted exactly with tokens masked; a message is human only when it carries no relay or automation marker, and its author is its fromUserID or else the thread's creator. Plus one line of text per finding, which the recipe shows; Nothing matching was found in that thread. when there are none; and Thread T-… was not found or can't be read. with amp's reason and no stack trace for a thread that does not exist or cannot be read. Nothing unmasked is stored, and the export itself is not stored.",
+    "outOfScope": [
+      "Judging whether a command was justified",
+      "Searching across many threads in one run",
+      "Claude Code, Codex or OpenCode sessions",
+      "Recording decisions anywhere (see #105)"
+    ],
+    "settings": [
+      {
+        "name": "people",
+        "description": "Names mapped to Amp user IDs (mellens to user_…), so user can be given as a name; empty by default",
+        "sensitive": false
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "destructive commands in thread T-01a1d667-6950-7541-9cb0-f0647b924d45",
+          "answer": "Each hard reset, discard, removal, branch deletion, force push or merge into main that thread ran, with its time and message position."
+        },
+        {
+          "phrase": "destructive commands in thread T-01a1c0da-0981-76c2-bdcc-79e98820dd90",
+          "answer": "The same list for thread T-01a1c0da-0981-76c2-bdcc-79e98820dd90."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "thread",
+          "shape": "word"
+        }
+      ],
+      "whenEmpty": "Nothing matching was found in that thread."
+    },
+    "recordedBy": "Mark Ellens",
+    "recordedAt": "2026-11-30T17:55:12.057Z"
+  },
+  "delivery": {
+    "method": "packaged_script"
+  },
+  "source": {
+    "url": "http://127.0.0.1:3002/requests/26234150-c5db-4927-a458-4de35c2a6783",
+    "version": 1,
+    "specHash": "bdc6164bf5e8938f5218f977b751caa4b5e95b401cafc3199ced4564f4cb63d2"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "apiVersion": "puddleworks.dev/app-definition/v1",
+  "kind": "AppDefinition",
+  "extension": "@puddleworks/amp-transcript-audit",
+  "workflow": "@puddleworks/amp-transcript-audit",
+  "settings": [
+    {
+      "name": "people",
+      "description": "Names mapped to Amp user IDs (mellens to user_…), so user can be given as a name; empty by default",
+      "sensitive": false
+    }
+  ]
+}
