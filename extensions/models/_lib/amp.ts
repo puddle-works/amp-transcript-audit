@@ -15,7 +15,7 @@ export type ContentBlock = Record<string, unknown> & { type?: string };
 /** One message of an `amp threads export` document. */
 export interface ExportMessage {
   role: string;
-  messageId?: string;
+  messageId?: number | string;
   createdAt?: string;
   content?: ContentBlock[];
   meta?: Record<string, unknown> | null;

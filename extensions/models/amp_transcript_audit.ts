@@ -82,7 +82,7 @@ export const ItemSchema = z.object({
   text: z.string(),
   /** The message's 1-based place in the full export. */
   position: z.number().int().positive().optional(),
-  messageId: z.string().optional(),
+  messageId: z.union([z.number(), z.string()]).optional(),
   /** When the message was written, as Amp records it. */
   at: z.string().optional(),
   /** A command's patterns. */
@@ -294,7 +294,11 @@ export const model = {
         const answer = await behaviour.run(args, context.globalArgs);
         const result: Result = {
           ...answer,
-          args,
+          args: {
+            thread: mask(args.thread),
+            words: mask(args.words),
+            user: mask(args.user),
+          },
           ranAt: new Date().toISOString(),
         };
         const handle = await context.writeResource("result", "result", result);

@@ -63,11 +63,11 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
     if (words.length > 0) out.push({ text, words });
     words = [];
   };
-  const skipHeredocs = (from: number): number => {
+  const skipHeredocs = (from: number, pending = heredocs): number => {
     // `from` is the index just after a newline; skip each pending body.
     let pos = from;
-    while (heredocs.length > 0) {
-      const delimiter = heredocs.shift() as string;
+    while (pending.length > 0) {
+      const delimiter = pending.shift() as string;
       while (pos <= line.length) {
         const nl = line.indexOf("\n", pos);
         const lineEnd = nl === -1 ? line.length : nl;
@@ -98,11 +98,28 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
       continue;
     }
     if (c === '"') {
+      // A heredoc inside "$( … )" has a body that is not part of the quoting.
+      const inner: string[] = [];
       let j = i + 1;
       while (j < line.length && line[j] !== '"') {
         if (line[j] === "\\" && j + 1 < line.length) {
           word += line[j + 1];
           j += 2;
+          continue;
+        }
+        if (line[j] === "<" && line[j + 1] === "<" && line[j + 2] !== "<") {
+          const m = /^<<-?[ \t]*(['"]?)([A-Za-z0-9_.-]+)\1/.exec(line.slice(j));
+          if (m) {
+            inner.push(m[2]);
+            word += m[0];
+            j += m[0].length;
+            continue;
+          }
+        }
+        if (line[j] === "\n" && inner.length > 0) {
+          const end = skipHeredocs(j + 1, inner);
+          word += line.slice(j, end);
+          j = end;
           continue;
         }
         word += line[j];
@@ -180,6 +197,7 @@ const WRAPPERS = new Set([
   "exec",
   "nohup",
   "time",
+  "timeout",
   "xargs",
 ]);
 /** Shell words that can come before a command without being one. */
@@ -216,11 +234,23 @@ function program(words: string[]): string[] {
         w = w.slice(1);
         if (name === "xargs" && /^-[IinLsP]$/.test(flag)) w = w.slice(1);
         if (name === "sudo" && /^-[ugCDhpRrT]$/.test(flag)) w = w.slice(1);
+        if (name === "timeout" && /^-[sk]$/.test(flag)) w = w.slice(1);
       }
+      // timeout's duration comes before the command it runs.
+      if (name === "timeout" && w.length > 0) w = w.slice(1);
       continue;
     }
     return [name, ...w.slice(1)];
   }
+}
+
+/** `gh pr merge`, with any `-R`/`--repo` option before `pr`. */
+function isPrMerge(args: string[]): boolean {
+  let a = args;
+  while (a.length > 0 && /^(-R|--repo)(=.*)?$/.test(a[0])) {
+    a = a.slice(a[0].includes("=") ? 1 : 2);
+  }
+  return a[0] === "pr" && a[1] === "merge";
 }
 
 /** Splits `git [global options] sub args…` into the subcommand and its arguments. */
@@ -350,7 +380,7 @@ export function destructiveCommands(line: string): DestructiveCommand[] {
       }
     } else if (name === "rm") {
       if (rmRecursiveForce(args)) patterns = ["rm -rf"];
-    } else if (name === "gh" && args[0] === "pr" && args[1] === "merge") {
+    } else if (name === "gh" && isPrMerge(args)) {
       patterns = ["merge into main"];
     }
     if (patterns.length > 0) {

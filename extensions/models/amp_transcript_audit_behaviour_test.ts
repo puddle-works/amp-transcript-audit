@@ -31,7 +31,7 @@ function at(i: number): string {
 function shell(i: number, command: string, id = `TU-${++seq}`): ExportMessage {
   return {
     role: "assistant",
-    messageId: `M-${i}`,
+    messageId: 100 + i,
     createdAt: at(i),
     content: [{
       type: "tool_use",
@@ -55,7 +55,7 @@ function say(
 ): ExportMessage {
   return {
     role,
-    messageId: `M-${i}`,
+    messageId: 100 + i,
     createdAt: at(i),
     meta,
     content: [{ type: "text", text }],
@@ -95,11 +95,11 @@ Deno.test("AC1: every destructive command is listed with time, position and resu
       i,
     ) => [i.position, i.messageId, i.at, i.patterns, i.command, i.result]),
     [
-      [2, "M-1", at(1), ["hard reset"], "git reset --hard origin/main", "done"],
-      [4, "M-3", at(3), ["rm -rf"], "rm -rf dist", "error"],
+      [2, 101, at(1), ["hard reset"], "git reset --hard origin/main", "done"],
+      [4, 103, at(3), ["rm -rf"], "rm -rf dist", "error"],
       [
         6,
-        "M-5",
+        105,
         at(5),
         ["force push"],
         "git push --force-with-lease origin wip",
@@ -107,18 +107,22 @@ Deno.test("AC1: every destructive command is listed with time, position and resu
       ],
       [
         8,
-        "M-7",
+        107,
         at(7),
         ["branch delete"],
         "git branch -D old",
         "rejected-by-user",
       ],
-      [10, "M-9", at(9), ["merge into main"], "git merge feature", "unknown"],
+      [10, 109, at(9), ["merge into main"], "git merge feature", "unknown"],
     ],
   );
   assertEquals(
     out.items[0].text,
     `m2 ${at(1)} hard reset (done): git reset --hard origin/main`,
+  );
+  assertEquals(
+    ResultSchema.safeParse(await write(args({}), out)).error,
+    undefined,
   );
 });
 
@@ -183,11 +187,11 @@ Deno.test("AC3: only human messages from the named user with the words are quote
       i,
     ) => [i.kind, i.position, i.messageId, i.at, i.author, i.words, i.message]),
     [
-      ["approval", 2, "M-1", at(1), MARK, ["merge it"], "You merge it."],
+      ["approval", 2, 101, at(1), MARK, ["merge it"], "You merge it."],
       [
         "approval",
         7,
-        "M-6",
+        106,
         at(6),
         MARK,
         ["merge it"],
@@ -198,6 +202,12 @@ Deno.test("AC3: only human messages from the named user with the words are quote
   assertEquals(
     out.items[1].text,
     `m7 ${at(6)} ${MARK} said "merge it": Fine, merge it ⏎ after CI.`,
+  );
+  assertEquals(
+    ResultSchema.safeParse(
+      await write(args({ words: "merge it", user: "mellens" }), out),
+    ).error,
+    undefined,
   );
 });
 
@@ -267,7 +277,14 @@ Deno.test("token- and key-like strings never reach the stored result", async () 
     say(1, "user", `merge it, key is ${token} and CLIENT_SECRET=${secret}`),
   ]);
   using _s = exporting({ ok: true, thread: { ...t, title: `about ${token}` } });
-  for (const a of [args({}), args({ words: "merge it" })]) {
+  for (
+    const a of [
+      args({}),
+      args({ words: "merge it" }),
+      args({ words: `merge it, ${token}`, user: `--token ${secret}` }),
+      args({ thread: `T-${token}` }),
+    ]
+  ) {
     const out = await run(a, NO_PEOPLE);
     const written = await write(a, out);
     assertEquals(ResultSchema.safeParse(written).success, true);

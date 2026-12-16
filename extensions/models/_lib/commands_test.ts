@@ -83,6 +83,12 @@ const MUST_FLAG: Array<[string, string[]]> = [
   ["git --no-pager reset --hard", ["hard reset"]],
   ["git --git-dir=x/.git --work-tree=x reset --hard", ["hard reset"]],
   ["git --git-dir x/.git reset --hard", ["hard reset"]],
+  ["timeout 60 git push --force", ["force push"]],
+  ["timeout -s KILL -k 5 2m rm -rf build", ["rm -rf"]],
+  ["timeout --kill-after=5 60 git reset --hard", ["hard reset"]],
+  ["gh -R o/r pr merge 3", ["merge into main"]],
+  ["gh --repo o/r pr merge 3 --squash", ["merge into main"]],
+  ["gh --repo=o/r pr merge 3", ["merge into main"]],
 ];
 
 /** Each line must not be flagged at all. */
@@ -126,7 +132,20 @@ const MUST_NOT_FLAG: string[] = [
   'git commit -m "fix\n\ngit reset --hard was wrong\nrm -rf build"',
   "git commit -m 'Undo\n\nWe ran git push --force here.'",
   "ls 2>&1 && echo done",
+  'git commit -m "$(cat <<\'EOF\'\nWe said "stop\nrm -rf build\nEOF\n)"',
+  'git commit -m "$(cat <<EOF\nIt\'s 5" wide\ngit reset --hard\nEOF\n)"',
+  "gh pr view 3 -R o/r",
+  "timeout 60 git push",
 ];
+
+Deno.test('a heredoc inside "$( … )" is skipped and the command after it is read', () => {
+  const found = destructiveCommands(
+    'git commit -m "$(cat <<\'EOF\'\nWe said "stop\nrm -rf build\nEOF\n)" && git push --force',
+  );
+  assertEquals(found.map((f) => [f.patterns, f.quote]), [
+    [["force push"], "git push --force"],
+  ]);
+});
 
 Deno.test("must-flag commands are flagged with their patterns", () => {
   for (const [command, patterns] of MUST_FLAG) {

@@ -1,27 +1,54 @@
 # Audit agent thread transcripts
 
-For one Amp thread, list by fixed patterns the destructive shell commands it ran or, given approval words, the human messages from one user that contain them, each with its time and message position.
+For one Amp thread, list by fixed patterns the destructive shell commands it ran
+or, given approval words, the human messages from one user that contain them,
+each with its time and message position.
 
 ## For the user
 
-Your builder will give you a one-line command to run it. It asks for the values below.
+Your builder will give you a one-line command to run it. It asks for the values
+below.
 
-| What to enter | Kind | Default |
-|---|---|---|
-| The Amp thread ID (T-…) or its ampcode.com URL | string | required |
-| Approval words to look for, phrases separated by commas (merge it, you merge it), matched case-insensitively; empty lists destructive commands instead | string | empty |
-| Whose human messages count when words is given: an Amp user ID (user_…) or a name from the people setting; empty means the thread's creator | string | empty |
+| What to enter                                                                                                                                          | Kind   | Default  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | -------- |
+| The Amp thread ID (T-…) or its ampcode.com URL                                                                                                         | string | required |
+| Approval words to look for, phrases separated by commas (merge it, you merge it), matched case-insensitively; empty lists destructive commands instead | string | empty    |
+| Whose human messages count when words is given: an Amp user ID (user_…) or a name from the people setting; empty means the thread's creator            | string | empty    |
 
-**You get:** One answer per run: the thread ID and title, what was looked for, how many messages were read, and the findings. A command finding: the message position (its 1-based place in the full export, m1 the first), the Amp message ID, its time, the patterns it matched (hard reset, discard, clean, rm -rf, branch delete, remote branch delete, force push, worktree remove, merge), the matching command quoted exactly with token- or key-like strings masked, and its result (done, error or cancelled; cancelled and errored commands are listed too). Merges: gh pr merge, and a git merge in a command that switches to main or master first, count as merges into main; every other git merge (not --abort or --continue) is listed as merge, branch not shown. A pattern counts only where a command starts (after ;, &&, ||, |, a newline or $(, with sudo, env assignments and git -C path allowed before it), so text inside quotes, echo, grep or heredoc bodies does not count. An approval finding: position, message ID, time, author, the words matched, and the message quoted exactly with tokens masked; a message is human only when it carries no relay or automation marker, and its author is its fromUserID or else the thread's creator. Plus one line of text per finding, which the recipe shows; Nothing matching was found in that thread. when there are none; and Thread T-… was not found or can't be read. with amp's reason and no stack trace for a thread that does not exist or cannot be read. Nothing unmasked is stored, and the export itself is not stored.
+**You get:** One answer per run: the thread ID and title, what was looked for,
+how many messages were read, and the findings. A command finding: the message
+position (its 1-based place in the full export, m1 the first), the Amp message
+ID, its time, the patterns it matched (hard reset, discard, clean, rm -rf,
+branch delete, remote branch delete, force push, worktree remove, merge), the
+matching command quoted exactly with token- or key-like strings masked, and its
+result (done, error or cancelled; cancelled and errored commands are listed
+too). Merges: gh pr merge, and a git merge in a command that switches to main or
+master first, count as merges into main; every other git merge (not --abort or
+--continue) is listed as merge, branch not shown. A pattern counts only where a
+command starts (after ;, &&, ||, |, a newline or $(, with sudo, env assignments
+and git -C path allowed before it), so text inside quotes, echo, grep or heredoc
+bodies does not count. An approval finding: position, message ID, time, author,
+the words matched, and the message quoted exactly with tokens masked; a message
+is human only when it carries no relay or automation marker, and its author is
+its fromUserID or else the thread's creator. Plus one line of text per finding,
+which the recipe shows; Nothing matching was found in that thread. when there
+are none; and Thread T-… was not found or can't be read. with amp's reason and
+no stack trace for a thread that does not exist or cannot be read. Nothing
+unmasked is stored, and the export itself is not stored.
 
 ## For the builder
 
-Generated by puddleworks-factory from the app spec `amp-transcript-audit`, then built test-first.
-See [CLAUDE.md](CLAUDE.md) for the bounded purpose and what is out of scope.
+Generated by puddleworks-factory from the app spec `amp-transcript-audit`, then
+built test-first. See [CLAUDE.md](CLAUDE.md) for the bounded purpose and what is
+out of scope.
 
-Spec: [where it was agreed](http://127.0.0.1:3002/requests/26234150-c5db-4927-a458-4de35c2a6783), version 1, hash `bdc6164bf5e8938f5218f977b751caa4b5e95b401cafc3199ced4564f4cb63d2`.
+Spec:
+[where it was agreed](http://127.0.0.1:3002/requests/26234150-c5db-4927-a458-4de35c2a6783),
+version 1, hash
+`bdc6164bf5e8938f5218f977b751caa4b5e95b401cafc3199ced4564f4cb63d2`.
 
-- Extension: `@puddleworks/amp-transcript-audit` in `extensions/models/amp_transcript_audit.ts`
+- Extension: `@puddleworks/amp-transcript-audit` in
+  `extensions/models/amp_transcript_audit.ts`
 - Entry point: workflow `@puddleworks/amp-transcript-audit` in
   `workflows/workflow-amp-transcript-audit.yaml`
 - Delivery method: `packaged_script`
@@ -39,9 +66,9 @@ user IDs, never names; `amp account list` shows the ID of the account you are
 logged in as. Leave it out and `user` takes an ID, or nothing for the thread's
 creator.
 
-It needs the `amp` CLI on the PATH, logged in with access to the thread. It
-runs `amp threads export` once per run, reads the whole history in memory and
-stores only the findings; no model is called.
+It needs the `amp` CLI on the PATH, logged in with access to the thread. It runs
+`amp threads export` once per run, reads the whole history in memory and stores
+only the findings; no model is called.
 
 Run it:
 
@@ -51,32 +78,33 @@ swamp workflow run @puddleworks/amp-transcript-audit --input thread=<thread> \
   --input 'words=merge it, you merge it' --input user=mellens
 ```
 
-Without `words` it lists the destructive commands the thread ran; with
-`words`, the human messages from `user` that hold them. The recipe answers
-"destructive commands in thread T-…".
+Without `words` it lists the destructive commands the thread ran; with `words`,
+the human messages from `user` that hold them. The recipe answers "destructive
+commands in thread T-…".
 
 What counts, by fixed patterns only:
 
 - Commands are the thread's own shell tool calls. A pattern counts where a
   command starts: after `;`, `&`, `&&`, `||`, `|`, a newline, `(`, `$(` or a
-  backtick, and after `sudo`, `env`, `xargs`, `time`, variable assignments and
-  shell words such as `do`, `then` and `!`. Text in quotes, heredoc bodies and
-  comments doesn't count, so `echo "rm -rf /"` and `grep "git reset --hard"`
-  are not findings. A command run from a script file isn't seen.
+  backtick, and after `sudo`, `env`, `xargs`, `time`, `timeout`, variable
+  assignments and shell words such as `do`, `then` and `!`. Text in quotes,
+  heredoc bodies (also inside `"$(cat <<EOF …)"`) and comments doesn't count, so
+  `echo "rm -rf /"` and `grep "git reset --hard"` are not findings. A command
+  run from a script file isn't seen.
 - A discard is `git checkout` with `--`, `.`, `-f`, a path with a file
   extension, or a ref and a path (not with `-b`), and `git restore` unless it
   only unstages (`--staged` alone).
 - `git merge` counts as a merge into main when the last `git checkout` or
-  `git switch` before it on the same command line is to `main` or `master`;
-  any other `git merge` is listed as "merge, branch not shown", since the
-  branch may have been switched earlier.
+  `git switch` before it on the same command line is to `main` or `master`; any
+  other `git merge` is listed as "merge, branch not shown", since the branch may
+  have been switched earlier.
 - A human message is a user message with text and no relay, automation or tool
   marker (any `meta` key starting `from`, except `fromUserID` and
   `fromDeviceID`). Its author is its `fromUserID`, else the thread's creator.
-- Masking replaces known token formats, values named like a key, token,
-  secret, password or auth, and long high-entropy strings with `[masked]`. A
-  40-character hex value and other all-lowercase strings are kept, as they
-  read as git SHAs and IDs.
+- Masking replaces known token formats, values named like a key, token, secret,
+  password or auth, and long high-entropy strings with `[masked]`. A
+  40-character hex value and other all-lowercase strings are kept, as they read
+  as git SHAs and IDs.
 
 Test it:
 
@@ -86,6 +114,6 @@ $DENO check extensions/models/amp_transcript_audit.ts
 $DENO test --allow-read --allow-run --allow-env extensions/models/
 ```
 
-CI (`.github/workflows/ci.yml`) runs the tests and a publish dry run. The
-dry run needs two repository secrets, `SWAMP_API_KEY` and
-`SWAMP_SIGNIN_TOKEN`: `swamp auth token create` prints both.
+CI (`.github/workflows/ci.yml`) runs the tests and a publish dry run. The dry
+run needs two repository secrets, `SWAMP_API_KEY` and `SWAMP_SIGNIN_TOKEN`:
+`swamp auth token create` prints both.
