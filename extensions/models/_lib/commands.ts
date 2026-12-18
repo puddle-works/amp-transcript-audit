@@ -113,14 +113,30 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
       // Only inside a `$( … )` or backtick substitution still open at the
       // `<<`: elsewhere a `<<` in quotes is text, even when a later line
       // matches its word. `open` holds the substitutions and parentheses
-      // open so far: "$(", "`", "((" for `$(( … ))`, and "(".
+      // open so far: "$(", "`", "((" for `$(( … ))`, and "(". The commands
+      // in an outermost `$( … )` or backtick substitution are read too, as
+      // the shell runs them.
       const inner: string[] = [];
       const open: string[] = [];
+      let subStart = -1;
       let j = i + 1;
       while (j < line.length && line[j] !== '"') {
         if (line[j] === "\\" && j + 1 < line.length) {
           word += line[j + 1];
           j += 2;
+          continue;
+        }
+        if (line[j] === "'" && open.length > 0) {
+          // Single quotes inside a substitution: nothing in them counts.
+          const close = line.indexOf("'", j + 1);
+          const end = close === -1 ? line.length : close + 1;
+          word += line.slice(j, end);
+          j = end;
+          continue;
+        }
+        if (line.startsWith("<<<", j)) {
+          word += "<<<";
+          j += 3;
           continue;
         }
         const top = open[open.length - 1];
@@ -133,14 +149,28 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
           : line[j] === ")" && open.length > 0
           ? ")"
           : "";
-        if (step === "`" && top === "`") open.pop();
-        else if (step === ")") {
+        const closeSub = () => {
+          if (open.length === 0 && subStart !== -1) {
+            out.push(...splitSimpleCommands(line.slice(subStart, j)));
+            subStart = -1;
+          }
+        };
+        if (step === "`" && top === "`") {
+          open.pop();
+          closeSub();
+        } else if (step === ")") {
           if (top === "((" && line[j + 1] === ")") {
             word += ")";
             j++;
           }
           open.pop();
-        } else if (step !== "") open.push(step);
+          if (top === "$(") closeSub();
+        } else if (step !== "") {
+          if (open.length === 0 && (step === "$(" || step === "`")) {
+            subStart = j + step.length;
+          }
+          open.push(step);
+        }
         if (step !== "") {
           const len = step === "((" ? 3 : step === "$(" ? 2 : 1;
           word += line.slice(j, j + len);
@@ -183,6 +213,13 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
       }
       i = nl;
       start = nl;
+      continue;
+    }
+    if (line.startsWith("<<<", i)) {
+      // A here-string: its word is not a heredoc delimiter.
+      word += "<<<";
+      inWord = true;
+      i += 3;
       continue;
     }
     if (c === "<" && line[i + 1] === "<" && line[i + 2] !== "<") {

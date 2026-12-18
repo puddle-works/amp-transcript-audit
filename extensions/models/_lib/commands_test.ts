@@ -133,6 +133,15 @@ const MUST_FLAG: Array<[string, string[]]> = [
     "git push --force && " + PR_BODY,
     ["force push"],
   ],
+  ['x="$(git push --force)"', ["force push"]],
+  ['out="$(gh pr merge 12 --squash 2>&1)"', ["merge into main"]],
+  ['echo "`git reset --hard`"', ["hard reset"]],
+  [
+    "git commit -m \"n: $(grep -c 'foo(' f); see <<EOF\n\nmore\" && " +
+    "git push --force && " + PR_BODY,
+    ["force push"],
+  ],
+  ["cat <<<EOF\ngit reset --hard\nEOF", ["hard reset"]],
 ];
 
 /** Each line must not be flagged at all. */
@@ -184,6 +193,8 @@ const MUST_NOT_FLAG: string[] = [
   "git commit -F - <<-\\EOF\n\tgit push --force\n\tEOF",
   "git commit -m \"$(echo $(date) && cat <<'EOF'\nrm -rf x\nEOF\n)\"",
   PR_BODY,
+  "git commit -m \"$(sed 's/)//' f; cat <<'EOF'\nsay \"hi\nrm -rf build\nEOF\n)\"",
+  "echo \"$(echo 'git push --force')\"",
 ];
 
 Deno.test('a heredoc inside "$( … )" is skipped and the command after it is read', () => {

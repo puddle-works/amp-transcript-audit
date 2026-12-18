@@ -86,12 +86,13 @@ What counts, by fixed patterns only:
 
 - Commands are the thread's own shell tool calls. A pattern counts where a
   command starts: after `;`, `&`, `&&`, `||`, `|`, a newline, `(`, `$(` or a
-  backtick, and after `sudo`, `env`, `xargs`, `time`, `timeout`, variable
-  assignments and shell words such as `do`, `then` and `!`. Text in quotes,
-  heredoc bodies (also inside `"$(cat <<EOF …)"`) and comments doesn't count, so
-  `echo "rm -rf /"` and `grep "git reset --hard"` are not findings. A `<<` with
-  no closing line, such as `1 << 3`, is not a heredoc, so the lines after it are
-  still read. A command run from a script file isn't seen.
+  backtick (also inside double quotes, as in `x="$(git push --force)"`), and
+  after `sudo`, `env`, `xargs`, `time`, `timeout`, variable assignments and
+  shell words such as `do`, `then` and `!`. Text in quotes, heredoc bodies (also
+  inside `"$(cat <<EOF …)"`) and comments doesn't count, so `echo "rm -rf /"`
+  and `grep "git reset --hard"` are not findings. A `<<` with no closing line,
+  such as `1 << 3`, is not a heredoc, so the lines after it are still read. A
+  command run from a script file isn't seen.
 - A discard is `git checkout` with `--`, `.`, `-f`, a path with a file
   extension, or a ref and a path (not with `-b`), and `git restore` unless it
   only unstages (`--staged` alone).
