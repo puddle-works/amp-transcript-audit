@@ -65,15 +65,26 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
   };
   const skipHeredocs = (from: number, pending = heredocs): number => {
     // `from` is the index just after a newline; skip each pending body.
+    // A `<<` with no closing delimiter line (a shift such as `1 << 3`, or
+    // text that only mentions one) is not a heredoc: nothing is skipped.
     let pos = from;
     while (pending.length > 0) {
       const delimiter = pending.shift() as string;
-      while (pos <= line.length) {
+      const start = pos;
+      let closed = false;
+      while (pos < line.length) {
         const nl = line.indexOf("\n", pos);
         const lineEnd = nl === -1 ? line.length : nl;
         const body = line.slice(pos, lineEnd);
-        pos = nl === -1 ? line.length + 1 : nl + 1;
-        if (body.replace(/^\t+/, "") === delimiter) break;
+        pos = nl === -1 ? line.length : nl + 1;
+        if (body.replace(/^\t+/, "") === delimiter) {
+          closed = true;
+          break;
+        }
+      }
+      if (!closed) {
+        pending.length = 0;
+        return start;
       }
     }
     return Math.min(pos, line.length);
@@ -234,7 +245,11 @@ function program(words: string[]): string[] {
         w = w.slice(1);
         if (name === "xargs" && /^-[IinLsP]$/.test(flag)) w = w.slice(1);
         if (name === "sudo" && /^-[ugCDhpRrT]$/.test(flag)) w = w.slice(1);
-        if (name === "timeout" && /^-[sk]$/.test(flag)) w = w.slice(1);
+        if (
+          name === "timeout" && /^(-[sk]|--signal|--kill-after)$/.test(flag)
+        ) {
+          w = w.slice(1);
+        }
       }
       // timeout's duration comes before the command it runs.
       if (name === "timeout" && w.length > 0) w = w.slice(1);
@@ -244,13 +259,16 @@ function program(words: string[]): string[] {
   }
 }
 
-/** `gh pr merge`, with any `-R`/`--repo` option before `pr`. */
+/** `gh pr merge`, with any `-R`/`--repo` option before `pr` or `merge`. */
 function isPrMerge(args: string[]): boolean {
-  let a = args;
-  while (a.length > 0 && /^(-R|--repo)(=.*)?$/.test(a[0])) {
-    a = a.slice(a[0].includes("=") ? 1 : 2);
-  }
-  return a[0] === "pr" && a[1] === "merge";
+  const skipRepo = (a: string[]): string[] => {
+    while (a.length > 0 && /^(-R|--repo)(=.*)?$/.test(a[0])) {
+      a = a.slice(a[0].includes("=") ? 1 : 2);
+    }
+    return a;
+  };
+  const a = skipRepo(args);
+  return a[0] === "pr" && skipRepo(a.slice(1))[0] === "merge";
 }
 
 /** Splits `git [global options] sub args…` into the subcommand and its arguments. */

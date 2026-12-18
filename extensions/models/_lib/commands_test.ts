@@ -89,6 +89,21 @@ const MUST_FLAG: Array<[string, string[]]> = [
   ["gh -R o/r pr merge 3", ["merge into main"]],
   ["gh --repo o/r pr merge 3 --squash", ["merge into main"]],
   ["gh --repo=o/r pr merge 3", ["merge into main"]],
+  ["gh pr -R o/r merge 3", ["merge into main"]],
+  ["gh pr --repo o/r merge 3", ["merge into main"]],
+  ["timeout --signal KILL 60 git push --force", ["force push"]],
+  ["timeout --kill-after 5 60 git push --force", ["force push"]],
+  ['python3 -c "x = 1 << 3\nprint(x)" && rm -rf build', ["rm -rf"]],
+  [
+    'git commit -m "Resolve <<<<<<< HEAD markers\n\nbody" && git push --force',
+    ["force push"],
+  ],
+  [
+    'git commit -m "Explain cat <<EOF usage\n\nmore" && git push --force',
+    ["force push"],
+  ],
+  ['echo "$((1<<3))\nz"; git reset --hard', ["hard reset"]],
+  ["x=$((1 << 3))\ngit reset --hard", ["hard reset"]],
 ];
 
 /** Each line must not be flagged at all. */

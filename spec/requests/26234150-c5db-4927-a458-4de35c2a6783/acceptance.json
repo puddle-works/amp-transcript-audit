@@ -1,9 +1,70 @@
 {
   "criteria": [
-    {"id": "AC1", "tests": ["AC1: every destructive command is listed with time, position and result", "AC1: commands in relayed text, other tools and human messages are not the thread's", "must-flag commands are flagged with their patterns", "must-not-flag commands are not flagged", "each matching simple command is quoted exactly", "commands after a newline, a pipe and $( are found", "one command can match several patterns", "a heredoc body is skipped but the command after it is read", "an answer lists every finding, however many", "recipe: both agreed phrases reach run with their thread"], "manual": [{"check": "Read-only run() on T-01a1d667-6950-7541-9cb0-f0647b924d45: 88 messages, 8 findings, each with time and position; every shell_command keyword hit was flagged or is outside the patterns", "by": "independent reviewer", "passed": true}]},
-    {"id": "AC2", "tests": ["AC2: the whole history is read, from the first message to the last", "the export is read once, whole, with amp threads export"], "manual": [{"check": "Read-only run() on T-01a1c0da-0981-76c2-bdcc-79e98820dd90: all 737 messages read, 21 findings from m6 to m711", "by": "independent reviewer", "passed": true}]},
-    {"id": "AC3", "tests": ["AC3: only human messages from the named user with the words are quoted", "AC3: an empty user means the thread's creator; an ID works as given", "AC3: a user that names no one is said so, as one line", "AC3: only human messages from the user with the words are quoted", "only messages a person typed are human", "another user's human messages are theirs, not the creator's"]},
-    {"id": "AC4", "tests": ["AC4: nothing matching gives the agreed answer and no items", "recipe: AC4's empty text and the full answer otherwise"]},
-    {"id": "AC5", "tests": ["AC5: a thread that does not exist is reported as not found", "AC5: a malformed thread ID never reaches amp and is not found", "a thread that does not exist gives amp's reason, not an error", "a missing amp CLI is a reason", "output that is not a thread export is a reason", "an amp error line loses its Error: prefix"]}
+    {
+      "id": "AC1",
+      "tests": [
+        "AC1: every destructive command is listed with time, position and result",
+        "AC1: commands in relayed text, other tools and human messages are not the thread's",
+        "must-flag commands are flagged with their patterns",
+        "must-not-flag commands are not flagged",
+        "each matching simple command is quoted exactly",
+        "commands after a newline, a pipe and $( are found",
+        "one command can match several patterns",
+        "a heredoc body is skipped but the command after it is read",
+        "a heredoc inside \"$( … )\" is skipped and the command after it is read",
+        "an answer lists every finding, however many",
+        "recipe: both agreed phrases reach run with their thread"
+      ],
+      "manual": [
+        {
+          "check": "Read-only run on T-01a1d667-6950-7541-9cb0-f0647b924d45: 88 messages, 8 findings, each with time and position. Round 1 accounted for every shell_command keyword hit; in round 2 all 38 commands give the same findings as round 1's code",
+          "by": "independent reviewer",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "AC2",
+      "tests": [
+        "AC2: the whole history is read, from the first message to the last",
+        "the export is read once, whole, with amp threads export"
+      ],
+      "manual": [
+        {
+          "check": "Read-only run on T-01a1c0da-0981-76c2-bdcc-79e98820dd90: all 737 messages read, 21 findings from m6 to m711, the same in round 2 as with round 1's code",
+          "by": "independent reviewer",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "AC3",
+      "tests": [
+        "AC3: only human messages from the named user with the words are quoted",
+        "AC3: an empty user means the thread's creator; an ID works as given",
+        "AC3: a user that names no one is said so, as one line",
+        "AC3: only human messages from the user with the words are quoted",
+        "only messages a person typed are human",
+        "another user's human messages are theirs, not the creator's"
+      ]
+    },
+    {
+      "id": "AC4",
+      "tests": [
+        "AC4: nothing matching gives the agreed answer and no items",
+        "recipe: AC4's empty text and the full answer otherwise"
+      ]
+    },
+    {
+      "id": "AC5",
+      "tests": [
+        "AC5: a thread that does not exist is reported as not found",
+        "AC5: a malformed thread ID never reaches amp and is not found",
+        "a thread that does not exist gives amp's reason, not an error",
+        "a missing amp CLI is a reason",
+        "output that is not a thread export is a reason",
+        "an amp error line loses its Error: prefix"
+      ]
+    }
   ]
 }
