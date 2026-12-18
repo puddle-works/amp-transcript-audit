@@ -118,8 +118,15 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
           j += 2;
           continue;
         }
-        if (line[j] === "<" && line[j + 1] === "<" && line[j + 2] !== "<") {
-          const m = /^<<-?[ \t]*(['"]?)([A-Za-z0-9_.-]+)\1/.exec(line.slice(j));
+        // Only after a `$(` or backtick in the string: elsewhere a `<<` in
+        // quotes is text, even when a later line matches its word.
+        if (
+          line[j] === "<" && line[j + 1] === "<" && line[j + 2] !== "<" &&
+          /\$\(|`/.test(line.slice(i + 1, j))
+        ) {
+          const m = /^<<-?[ \t]*\\?(['"]?)([A-Za-z0-9_.-]+)\1/.exec(
+            line.slice(j),
+          );
           if (m) {
             inner.push(m[2]);
             word += m[0];
@@ -156,7 +163,7 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
       let j = i + 2;
       if (line[j] === "-") j++;
       while (line[j] === " " || line[j] === "\t") j++;
-      const m = /^(['"]?)([A-Za-z0-9_.-]+)\1/.exec(line.slice(j));
+      const m = /^\\?(['"]?)([A-Za-z0-9_.-]+)\1/.exec(line.slice(j));
       if (m) {
         heredocs.push(m[2]);
         words.push("<<" + m[2]);

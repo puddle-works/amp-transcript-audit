@@ -104,6 +104,12 @@ const MUST_FLAG: Array<[string, string[]]> = [
   ],
   ['echo "$((1<<3))\nz"; git reset --hard', ["hard reset"]],
   ["x=$((1 << 3))\ngit reset --hard", ["hard reset"]],
+  [
+    'git commit -m "Explain cat <<EOF usage\n\nmore" && git push --force && ' +
+    "gh pr create --body \"$(cat <<'EOF'\nSummary\nEOF\n)\"",
+    ["force push"],
+  ],
+  ["cat <<\\EOF\nit's here\nEOF\ngit reset --hard", ["hard reset"]],
 ];
 
 /** Each line must not be flagged at all. */
@@ -151,6 +157,8 @@ const MUST_NOT_FLAG: string[] = [
   'git commit -m "$(cat <<EOF\nIt\'s 5" wide\ngit reset --hard\nEOF\n)"',
   "gh pr view 3 -R o/r",
   "timeout 60 git push",
+  "cat <<\\EOF\nrm -rf x\nEOF",
+  "git commit -F - <<-\\EOF\n\tgit push --force\n\tEOF",
 ];
 
 Deno.test('a heredoc inside "$( … )" is skipped and the command after it is read', () => {
