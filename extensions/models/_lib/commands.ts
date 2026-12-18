@@ -110,7 +110,12 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
     }
     if (c === '"') {
       // A heredoc inside "$( … )" has a body that is not part of the quoting.
+      // Only inside a `$( … )` or backtick substitution still open at the
+      // `<<`: elsewhere a `<<` in quotes is text, even when a later line
+      // matches its word. `open` holds the substitutions and parentheses
+      // open so far: "$(", "`", "((" for `$(( … ))`, and "(".
       const inner: string[] = [];
+      const open: string[] = [];
       let j = i + 1;
       while (j < line.length && line[j] !== '"') {
         if (line[j] === "\\" && j + 1 < line.length) {
@@ -118,11 +123,33 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
           j += 2;
           continue;
         }
-        // Only after a `$(` or backtick in the string: elsewhere a `<<` in
-        // quotes is text, even when a later line matches its word.
+        const top = open[open.length - 1];
+        const step = line[j] === "$" && line[j + 1] === "("
+          ? (line[j + 2] === "(" ? "((" : "$(")
+          : line[j] === "`"
+          ? "`"
+          : (line[j] === "(" && open.length > 0)
+          ? "("
+          : line[j] === ")" && open.length > 0
+          ? ")"
+          : "";
+        if (step === "`" && top === "`") open.pop();
+        else if (step === ")") {
+          if (top === "((" && line[j + 1] === ")") {
+            word += ")";
+            j++;
+          }
+          open.pop();
+        } else if (step !== "") open.push(step);
+        if (step !== "") {
+          const len = step === "((" ? 3 : step === "$(" ? 2 : 1;
+          word += line.slice(j, j + len);
+          j += len;
+          continue;
+        }
         if (
           line[j] === "<" && line[j + 1] === "<" && line[j + 2] !== "<" &&
-          /\$\(|`/.test(line.slice(i + 1, j))
+          ["$(", "`"].includes(open.findLast((o) => o !== "(") ?? "")
         ) {
           const m = /^<<-?[ \t]*\\?(['"]?)([A-Za-z0-9_.-]+)\1/.exec(
             line.slice(j),

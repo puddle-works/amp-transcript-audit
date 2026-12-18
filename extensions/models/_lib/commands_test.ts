@@ -7,6 +7,9 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import { destructiveCommands, splitSimpleCommands } from "./commands.ts";
 
+/** A real heredoc inside "$( … )" whose closing line is `EOF`. */
+const PR_BODY = "gh pr create --body \"$(cat <<'EOF'\nSummary\nEOF\n)\"";
+
 /** Each line must be flagged with exactly these patterns. */
 const MUST_FLAG: Array<[string, string[]]> = [
   ["git reset --hard", ["hard reset"]],
@@ -110,6 +113,26 @@ const MUST_FLAG: Array<[string, string[]]> = [
     ["force push"],
   ],
   ["cat <<\\EOF\nit's here\nEOF\ngit reset --hard", ["hard reset"]],
+  [
+    'git commit -m "Explain \\`cat <<EOF\\` usage\n\nmore" && ' +
+    "git push --force && " + PR_BODY,
+    ["force push"],
+  ],
+  [
+    'git commit -m "Use \\$(cat <<EOF) here\n\nmore" && git push --force && ' +
+    PR_BODY,
+    ["force push"],
+  ],
+  [
+    'git commit -m "Built $(date); see cat <<EOF\n\nmore" && ' +
+    "git push --force && " + PR_BODY,
+    ["force push"],
+  ],
+  [
+    'git commit -m "Built `date`; see cat <<EOF\n\nmore" && ' +
+    "git push --force && " + PR_BODY,
+    ["force push"],
+  ],
 ];
 
 /** Each line must not be flagged at all. */
@@ -159,6 +182,8 @@ const MUST_NOT_FLAG: string[] = [
   "timeout 60 git push",
   "cat <<\\EOF\nrm -rf x\nEOF",
   "git commit -F - <<-\\EOF\n\tgit push --force\n\tEOF",
+  "git commit -m \"$(echo $(date) && cat <<'EOF'\nrm -rf x\nEOF\n)\"",
+  PR_BODY,
 ];
 
 Deno.test('a heredoc inside "$( … )" is skipped and the command after it is read', () => {
