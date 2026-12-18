@@ -40,6 +40,186 @@ export const PATTERNS = [
   "merge, branch not shown",
 ] as const;
 
+/** A heredoc operator and its delimiter word, quoted or not. */
+const HEREDOC = /^<<-?[ \t]*\\?(['"]?)([A-Za-z0-9_.-]+)\1/;
+
+/**
+ * Skips the pending heredoc bodies that start at `from`, the index just
+ * after a newline, and returns where the code goes on. A `<<` with no
+ * closing delimiter line (a shift such as `1 << 3`, or text that only
+ * mentions one) is not a heredoc: nothing is skipped.
+ */
+function skipHeredocBodies(
+  line: string,
+  from: number,
+  pending: string[],
+): number {
+  let pos = from;
+  while (pending.length > 0) {
+    const delimiter = pending.shift() as string;
+    const start = pos;
+    let closed = false;
+    while (pos < line.length) {
+      const nl = line.indexOf("\n", pos);
+      const lineEnd = nl === -1 ? line.length : nl;
+      const body = line.slice(pos, lineEnd);
+      pos = nl === -1 ? line.length : nl + 1;
+      if (body.replace(/^\t+/, "") === delimiter) {
+        closed = true;
+        break;
+      }
+    }
+    if (!closed) {
+      pending.length = 0;
+      return start;
+    }
+  }
+  return Math.min(pos, line.length);
+}
+
+/** Where a substitution starting at an index begins and ends. */
+interface Substitution {
+  /** The first index of its code. */
+  body: number;
+  /** The index just after its code. */
+  bodyEnd: number;
+  /** The index just after its closing `)`, `))` or backtick. */
+  end: number;
+  /** Whether it runs commands (`$(( … ))` only computes). */
+  commands: boolean;
+}
+
+/** The `$( … )`, `$(( … ))` or backtick substitution at `at`, if any. */
+function substitutionAt(line: string, at: number): Substitution | null {
+  if (line[at] === "`") {
+    const end = scanCode(line, at + 1, "`");
+    return {
+      body: at + 1,
+      bodyEnd: closedAt(line, end, "`"),
+      end,
+      commands: true,
+    };
+  }
+  if (line[at] !== "$" || line[at + 1] !== "(") return null;
+  if (line[at + 2] === "(") {
+    const end = scanArithmetic(line, at + 3);
+    return {
+      body: at + 3,
+      bodyEnd: closedAt(line, end, "))"),
+      end,
+      commands: false,
+    };
+  }
+  const end = scanCode(line, at + 2, ")");
+  return {
+    body: at + 2,
+    bodyEnd: closedAt(line, end, ")"),
+    end,
+    commands: true,
+  };
+}
+
+/** `end` less its closer, when the closer is there. */
+function closedAt(line: string, end: number, closer: string): number {
+  return line.slice(end - closer.length, end) === closer
+    ? end - closer.length
+    : end;
+}
+
+/** Scans `$(( … ))` from just after its `((`; returns the index after `))`. */
+function scanArithmetic(line: string, from: number): number {
+  let depth = 0;
+  for (let j = from; j < line.length; j++) {
+    if (line[j] === "(") depth++;
+    else if (line[j] === ")") {
+      if (depth === 0 && line[j + 1] === ")") return j + 2;
+      depth--;
+    }
+  }
+  return line.length;
+}
+
+/**
+ * Scans shell code from `from` up to its unquoted `closer` (`)` of a
+ * `$(`, or a backtick), past quotes, nested substitutions, comments and
+ * heredoc bodies. Returns the index just after the closer, or the end of
+ * the input when there is none.
+ */
+function scanCode(line: string, from: number, closer: ")" | "`"): number {
+  let depth = 0;
+  let wordStart = true;
+  const pending: string[] = [];
+  let j = from;
+  while (j < line.length) {
+    const ch = line[j];
+    if (ch === "\\") {
+      j += 2;
+      wordStart = false;
+      continue;
+    }
+    if (ch === closer && (closer === "`" || depth === 0)) return j + 1;
+    if (ch === "'") {
+      const close = line.indexOf("'", j + 1);
+      j = close === -1 ? line.length : close + 1;
+      wordStart = false;
+      continue;
+    }
+    if (ch === '"') {
+      j = scanDouble(line, j + 1);
+      wordStart = false;
+      continue;
+    }
+    const sub = closer === "`" && ch === "`" ? null : substitutionAt(line, j);
+    if (sub) {
+      j = sub.end;
+      wordStart = false;
+      continue;
+    }
+    if (ch === "#" && wordStart) {
+      const nl = line.indexOf("\n", j);
+      j = nl === -1 ? line.length : nl;
+      continue;
+    }
+    if (line.startsWith("<<<", j)) {
+      j += 3;
+      wordStart = false;
+      continue;
+    }
+    const heredoc = ch === "<" ? HEREDOC.exec(line.slice(j)) : null;
+    if (heredoc) {
+      pending.push(heredoc[2]);
+      j += heredoc[0].length;
+      wordStart = false;
+      continue;
+    }
+    if (ch === "\n" && pending.length > 0) {
+      j = skipHeredocBodies(line, j + 1, pending);
+      wordStart = true;
+      continue;
+    }
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    wordStart = /[\s;&|()]/.test(ch);
+    j++;
+  }
+  return line.length;
+}
+
+/** Scans double-quoted text from just after its `"`; returns the index after the closing `"`. */
+function scanDouble(line: string, from: number): number {
+  let j = from;
+  while (j < line.length) {
+    if (line[j] === "\\") {
+      j += 2;
+      continue;
+    }
+    if (line[j] === '"') return j + 1;
+    const sub = substitutionAt(line, j);
+    j = sub ? sub.end : j + 1;
+  }
+  return line.length;
+}
+
 /** Splits a command line into simple commands. */
 export function splitSimpleCommands(line: string): SimpleCommand[] {
   const out: SimpleCommand[] = [];
@@ -63,32 +243,8 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
     if (words.length > 0) out.push({ text, words });
     words = [];
   };
-  const skipHeredocs = (from: number, pending = heredocs): number => {
-    // `from` is the index just after a newline; skip each pending body.
-    // A `<<` with no closing delimiter line (a shift such as `1 << 3`, or
-    // text that only mentions one) is not a heredoc: nothing is skipped.
-    let pos = from;
-    while (pending.length > 0) {
-      const delimiter = pending.shift() as string;
-      const start = pos;
-      let closed = false;
-      while (pos < line.length) {
-        const nl = line.indexOf("\n", pos);
-        const lineEnd = nl === -1 ? line.length : nl;
-        const body = line.slice(pos, lineEnd);
-        pos = nl === -1 ? line.length : nl + 1;
-        if (body.replace(/^\t+/, "") === delimiter) {
-          closed = true;
-          break;
-        }
-      }
-      if (!closed) {
-        pending.length = 0;
-        return start;
-      }
-    }
-    return Math.min(pos, line.length);
-  };
+  const skipHeredocs = (from: number): number =>
+    skipHeredocBodies(line, from, heredocs);
 
   while (i < line.length) {
     const c = line[i];
@@ -109,16 +265,9 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
       continue;
     }
     if (c === '"') {
-      // A heredoc inside "$( … )" has a body that is not part of the quoting.
-      // Only inside a `$( … )` or backtick substitution still open at the
-      // `<<`: elsewhere a `<<` in quotes is text, even when a later line
-      // matches its word. `open` holds the substitutions and parentheses
-      // open so far: "$(", "`", "((" for `$(( … ))`, and "(". The commands
-      // in an outermost `$( … )` or backtick substitution are read too, as
-      // the shell runs them.
-      const inner: string[] = [];
-      const open: string[] = [];
-      let subStart = -1;
+      // Text in double quotes is a word, but a `$( … )` or backtick
+      // substitution in it runs, so its commands are read too. Each
+      // substitution is scanned as shell code to find where it ends.
       let j = i + 1;
       while (j < line.length && line[j] !== '"') {
         if (line[j] === "\\" && j + 1 < line.length) {
@@ -126,75 +275,13 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
           j += 2;
           continue;
         }
-        if (line[j] === "'" && open.length > 0) {
-          // Single quotes inside a substitution: nothing in them counts.
-          const close = line.indexOf("'", j + 1);
-          const end = close === -1 ? line.length : close + 1;
-          word += line.slice(j, end);
-          j = end;
-          continue;
-        }
-        if (line.startsWith("<<<", j)) {
-          word += "<<<";
-          j += 3;
-          continue;
-        }
-        const top = open[open.length - 1];
-        const step = line[j] === "$" && line[j + 1] === "("
-          ? (line[j + 2] === "(" ? "((" : "$(")
-          : line[j] === "`"
-          ? "`"
-          : (line[j] === "(" && open.length > 0)
-          ? "("
-          : line[j] === ")" && open.length > 0
-          ? ")"
-          : "";
-        const closeSub = () => {
-          if (open.length === 0 && subStart !== -1) {
-            out.push(...splitSimpleCommands(line.slice(subStart, j)));
-            subStart = -1;
+        const sub = substitutionAt(line, j);
+        if (sub) {
+          if (sub.commands) {
+            out.push(...splitSimpleCommands(line.slice(sub.body, sub.bodyEnd)));
           }
-        };
-        if (step === "`" && top === "`") {
-          open.pop();
-          closeSub();
-        } else if (step === ")") {
-          if (top === "((" && line[j + 1] === ")") {
-            word += ")";
-            j++;
-          }
-          open.pop();
-          if (top === "$(") closeSub();
-        } else if (step !== "") {
-          if (open.length === 0 && (step === "$(" || step === "`")) {
-            subStart = j + step.length;
-          }
-          open.push(step);
-        }
-        if (step !== "") {
-          const len = step === "((" ? 3 : step === "$(" ? 2 : 1;
-          word += line.slice(j, j + len);
-          j += len;
-          continue;
-        }
-        if (
-          line[j] === "<" && line[j + 1] === "<" && line[j + 2] !== "<" &&
-          ["$(", "`"].includes(open.findLast((o) => o !== "(") ?? "")
-        ) {
-          const m = /^<<-?[ \t]*\\?(['"]?)([A-Za-z0-9_.-]+)\1/.exec(
-            line.slice(j),
-          );
-          if (m) {
-            inner.push(m[2]);
-            word += m[0];
-            j += m[0].length;
-            continue;
-          }
-        }
-        if (line[j] === "\n" && inner.length > 0) {
-          const end = skipHeredocs(j + 1, inner);
-          word += line.slice(j, end);
-          j = end;
+          word += line.slice(j, sub.end);
+          j = sub.end;
           continue;
         }
         word += line[j];
