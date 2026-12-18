@@ -92,7 +92,16 @@ interface Substitution {
 /** The `$( … )`, `$(( … ))` or backtick substitution at `at`, if any. */
 function substitutionAt(line: string, at: number): Substitution | null {
   if (line[at] === "`") {
-    const end = scanCode(line, at + 1, "`");
+    // A backtick substitution ends at the next unescaped backtick, as in
+    // the shell: nothing inside it (a `#`, an apostrophe) can hide that.
+    let end = line.length;
+    for (let j = at + 1; j < line.length; j++) {
+      if (line[j] === "\\") j++;
+      else if (line[j] === "`") {
+        end = j + 1;
+        break;
+      }
+    }
     return {
       body: at + 1,
       bodyEnd: closedAt(line, end, "`"),
@@ -101,8 +110,11 @@ function substitutionAt(line: string, at: number): Substitution | null {
     };
   }
   if (line[at] !== "$" || line[at + 1] !== "(") return null;
-  if (line[at + 2] === "(") {
-    const end = scanArithmetic(line, at + 3);
+  // `$((` is arithmetic only when a `))` closes it; otherwise it is a
+  // command substitution that starts with a subshell, `$( (…) … )`.
+  const arithmetic = line[at + 2] === "(" ? scanArithmetic(line, at + 3) : -1;
+  if (arithmetic !== -1) {
+    const end = arithmetic;
     return {
       body: at + 3,
       bodyEnd: closedAt(line, end, "))"),
@@ -110,7 +122,7 @@ function substitutionAt(line: string, at: number): Substitution | null {
       commands: false,
     };
   }
-  const end = scanCode(line, at + 2, ")");
+  const end = scanCode(line, at + 2);
   return {
     body: at + 2,
     bodyEnd: closedAt(line, end, ")"),
@@ -126,26 +138,25 @@ function closedAt(line: string, end: number, closer: string): number {
     : end;
 }
 
-/** Scans `$(( … ))` from just after its `((`; returns the index after `))`. */
+/** Scans `$(( … ))` from just after its `((`; returns the index after `))`, or -1 when no `))` closes it. */
 function scanArithmetic(line: string, from: number): number {
   let depth = 0;
   for (let j = from; j < line.length; j++) {
     if (line[j] === "(") depth++;
     else if (line[j] === ")") {
-      if (depth === 0 && line[j + 1] === ")") return j + 2;
+      if (depth === 0) return line[j + 1] === ")" ? j + 2 : -1;
       depth--;
     }
   }
-  return line.length;
+  return -1;
 }
 
 /**
- * Scans shell code from `from` up to its unquoted `closer` (`)` of a
- * `$(`, or a backtick), past quotes, nested substitutions, comments and
- * heredoc bodies. Returns the index just after the closer, or the end of
- * the input when there is none.
+ * Scans the shell code of a `$( … )` from `from` up to its closing `)`,
+ * past quotes, nested substitutions, comments and heredoc bodies. Returns
+ * the index just after the `)`, or the end of the input when there is none.
  */
-function scanCode(line: string, from: number, closer: ")" | "`"): number {
+function scanCode(line: string, from: number): number {
   let depth = 0;
   let wordStart = true;
   const pending: string[] = [];
@@ -157,7 +168,7 @@ function scanCode(line: string, from: number, closer: ")" | "`"): number {
       wordStart = false;
       continue;
     }
-    if (ch === closer && (closer === "`" || depth === 0)) return j + 1;
+    if (ch === ")" && depth === 0) return j + 1;
     if (ch === "'") {
       const close = line.indexOf("'", j + 1);
       j = close === -1 ? line.length : close + 1;
@@ -169,7 +180,7 @@ function scanCode(line: string, from: number, closer: ")" | "`"): number {
       wordStart = false;
       continue;
     }
-    const sub = closer === "`" && ch === "`" ? null : substitutionAt(line, j);
+    const sub = substitutionAt(line, j);
     if (sub) {
       j = sub.end;
       wordStart = false;
