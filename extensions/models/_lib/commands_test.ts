@@ -153,6 +153,12 @@ const MUST_FLAG: Array<[string, string[]]> = [
   [`echo "\`echo don't\`" && git push --force`, ["force push"]],
   ['out="$((echo a; echo b) | wc -l)" && git push --force', ["force push"]],
   ['out="$((time git push --force) 2>&1)"', ["force push"]],
+  [
+    "git commit -m $'Fix parser\\n\\nDon\\'t split here' && git push --force",
+    ["force push"],
+  ],
+  ["echo `date # now` && git push --force", ["force push"]],
+  ["x=`git branch -D old`", ["branch delete"]],
 ];
 
 /** Each line must not be flagged at all. */
@@ -209,6 +215,8 @@ const MUST_NOT_FLAG: string[] = [
   'echo "$(echo "git push --force")"',
   'x="$(( 1 << 3 ))"\necho "$x"',
   'echo "$(( (1 + 2) * 3 ))" && echo "`echo git push --force`"',
+  "echo $'a\\'; git push --force #'",
+  "echo `echo git push --force`",
 ];
 
 Deno.test('a heredoc inside "$( … )" is skipped and the command after it is read', () => {

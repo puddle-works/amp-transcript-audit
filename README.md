@@ -92,7 +92,10 @@ What counts, by fixed patterns only:
   inside `"$(cat <<EOF …)"`) and comments doesn't count, so `echo "rm -rf /"`
   and `grep "git reset --hard"` are not findings. A `<<` with no closing line,
   such as `1 << 3`, is not a heredoc, so the lines after it are still read. A
-  command run from a script file isn't seen.
+  command run from a script file isn't seen, and nor is one in these rare forms:
+  inside a `$( … )` in `$(( … ))` arithmetic, in nested escaped backticks, after
+  a `))` in quoted text inside `"$((…) …)"`, or after a `case` pattern's `)`
+  inside `"$( … )"`.
 - A discard is `git checkout` with `--`, `.`, `-f`, a path with a file
   extension, or a ref and a path (not with `-b`), and `git restore` unless it
   only unstages (`--staged` alone).

@@ -77,6 +77,18 @@ function skipHeredocBodies(
   return Math.min(pos, line.length);
 }
 
+/**
+ * The index just after a `$'…'` string that starts at `at` (its `$`). In
+ * it a backslash escapes the next character, so `\'` does not end it.
+ */
+function ansiQuoteEnd(line: string, at: number): number {
+  for (let j = at + 2; j < line.length; j++) {
+    if (line[j] === "\\") j++;
+    else if (line[j] === "'") return j + 1;
+  }
+  return line.length;
+}
+
 /** Where a substitution starting at an index begins and ends. */
 interface Substitution {
   /** The first index of its code. */
@@ -169,6 +181,11 @@ function scanCode(line: string, from: number): number {
       continue;
     }
     if (ch === ")" && depth === 0) return j + 1;
+    if (ch === "$" && line[j + 1] === "'") {
+      j = ansiQuoteEnd(line, j);
+      wordStart = false;
+      continue;
+    }
     if (ch === "'") {
       const close = line.indexOf("'", j + 1);
       j = close === -1 ? line.length : close + 1;
@@ -267,6 +284,24 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
       i += 2;
       continue;
     }
+    if (c === "$" && line[i + 1] === "'") {
+      const end = ansiQuoteEnd(line, i);
+      word += line.slice(i + 2, line[end - 1] === "'" ? end - 1 : end);
+      inWord = true;
+      i = end;
+      continue;
+    }
+    if (c === "`") {
+      // A backtick substitution runs its commands; read them, and go on
+      // after its closing backtick (nothing inside, such as a `#`, can
+      // hide what follows).
+      const sub = substitutionAt(line, i) as Substitution;
+      out.push(...splitSimpleCommands(line.slice(sub.body, sub.bodyEnd)));
+      word += line.slice(i, sub.end);
+      inWord = true;
+      i = sub.end;
+      continue;
+    }
     if (c === "'") {
       const close = line.indexOf("'", i + 1);
       const end = close === -1 ? line.length : close;
@@ -342,7 +377,7 @@ export function splitSimpleCommands(line: string): SimpleCommand[] {
       continue;
     }
     if (
-      c === ";" || c === "&" || c === "|" || c === "(" || c === ")" || c === "`"
+      c === ";" || c === "&" || c === "|" || c === "(" || c === ")"
     ) {
       if (c === "&" && (line[i - 1] === ">" || line[i + 1] === ">")) {
         word += c;
