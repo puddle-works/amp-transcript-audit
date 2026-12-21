@@ -374,12 +374,23 @@ Deno.test("recipe: AC4's empty text and the full answer otherwise", async () => 
 });
 
 Deno.test("the model's version is the manifest's, with an upgrade to it that keeps the settings", () => {
-  const manifest = parse(Deno.readTextFileSync(new URL("../../manifest.yaml", import.meta.url))) as {
+  const manifest = parse(
+    Deno.readTextFileSync(new URL("../../manifest.yaml", import.meta.url)),
+  ) as {
     version: string;
   };
   assertEquals(model.version, manifest.version);
-  const upgrades = (model as { upgrades?: { toVersion: string; upgradeAttributes: (o: Record<string, unknown>) => Record<string, unknown> }[] }).upgrades ?? [];
+  const upgrades = (model as {
+    upgrades?: {
+      toVersion: string;
+      upgradeAttributes: (
+        o: Record<string, unknown>,
+      ) => Record<string, unknown>;
+    }[];
+  }).upgrades ?? [];
   const last = upgrades.at(-1);
   assertEquals(last?.toVersion, model.version);
-  assertEquals(last?.upgradeAttributes({ people: "alex=user_x" }), { people: "alex=user_x" });
+  assertEquals(last?.upgradeAttributes({ people: "alex=user_x" }), {
+    people: "alex=user_x",
+  });
 });

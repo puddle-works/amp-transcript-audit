@@ -17,7 +17,7 @@
       ],
       "manual": [
         {
-          "check": "Read-only run on T-01a1d667-6950-7541-9cb0-f0647b924d45: 88 messages, 8 findings, each with time and position. Round 1 accounted for every shell_command keyword hit; in round 9 all 38 commands give the same findings as the code of rounds 1 and 8",
+          "check": "Read-only run on T-01a1d667-6950-7541-9cb0-f0647b924d45: 88 messages, 8 findings, each with time and position. Round 1 accounted for every shell_command keyword hit; in round 9 all 38 commands give the same findings as the code of rounds 1 and 8; in round 10 the code at 0589c21 (parser unchanged since dde86d4) still gives 8 findings, m42 to m76, each with time and position",
           "by": "independent reviewer",
           "passed": true
         }
@@ -31,7 +31,7 @@
       ],
       "manual": [
         {
-          "check": "Read-only run on T-01a1c0da-0981-76c2-bdcc-79e98820dd90: all 737 messages read, 21 findings from m6 to m711; in round 9 all 300 commands give the same findings as the code of rounds 1 and 8",
+          "check": "Read-only run on T-01a1c0da-0981-76c2-bdcc-79e98820dd90: all 737 messages read, 21 findings from m6 to m711; in round 9 all 300 commands give the same findings as the code of rounds 1 and 8; in round 10 the code at 0589c21 still gives 21 findings from m6 to m711",
           "by": "independent reviewer",
           "passed": true
         }
