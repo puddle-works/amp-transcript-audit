@@ -95,7 +95,7 @@ Deno.test("ordinary flags and words are not masked", () => {
     "docker login --password-stdin < file",
     'git commit --author="Claude Code <claude-code@anthropic.com>" -m x',
     "git commit --author 'Claude Code <claude-code@anthropic.com>'",
-    "Author: Mark said so",
+    "Author: Alex said so",
     "Keyboard: UK layout",
     "monkey=banana",
   ];

@@ -14,7 +14,7 @@ import {
   resolveUser,
 } from "./approvals.ts";
 
-const MARK = "user_01AAAAAAAAAAAAAAAAAAAAAAAA";
+const ALEX = "user_01AAAAAAAAAAAAAAAAAAAAAAAA";
 const OTHER = "user_01BBBBBBBBBBBBBBBBBBBBBBBB";
 
 function text(
@@ -27,13 +27,13 @@ function text(
 
 const THREAD: ThreadExport = {
   id: "T-00000000-1111-2222-3333-444444444444",
-  creatorUserID: MARK,
+  creatorUserID: ALEX,
   messages: [
     text("user", "Please review the PR."),
     text("assistant", "Shall I merge it? You merge it, or I will."),
     text("user", "You merge it.", { sentAt: 1, fromDeviceID: "d1" }),
     text("user", "Relayed: you merge it", { fromExecutorThreadID: "T-x" }),
-    text("user", "Puck says merge it", { fromPuck: true, fromUserID: MARK }),
+    text("user", "Puck says merge it", { fromPuck: true, fromUserID: ALEX }),
     text("user", "Automation: merge it", { fromAutomation: true }),
     text("user", "Scheduled: merge it", { automationType: "schedule" }),
     text("user", "Subagent: merge it", { fromSubagentToolUseID: "TU-1" }),
@@ -44,7 +44,7 @@ const THREAD: ThreadExport = {
       content: [{ type: "tool_result", toolUseID: "TU-3", run: {} }],
     },
     text("user", "I (other) say merge it", { fromUserID: OTHER }),
-    text("user", "OK, MERGE IT now", { fromUserID: MARK }),
+    text("user", "OK, MERGE IT now", { fromUserID: ALEX }),
   ],
 };
 
@@ -68,10 +68,10 @@ Deno.test("only messages a person typed are human", () => {
 });
 
 Deno.test("AC3: only human messages from the user with the words are quoted", () => {
-  const found = approvals(THREAD, MARK, ["merge it"]);
+  const found = approvals(THREAD, ALEX, ["merge it"]);
   assertEquals(found.map((f) => [f.index, f.author, f.words, f.text]), [
-    [2, MARK, ["merge it"], "You merge it."],
-    [12, MARK, ["merge it"], "OK, MERGE IT now"],
+    [2, ALEX, ["merge it"], "You merge it."],
+    [12, ALEX, ["merge it"], "OK, MERGE IT now"],
   ]);
 });
 
@@ -81,7 +81,7 @@ Deno.test("another user's human messages are theirs, not the creator's", () => {
 });
 
 Deno.test("several phrases: each message lists the ones it holds", () => {
-  const found = approvals(THREAD, MARK, ["you merge it", "now"]);
+  const found = approvals(THREAD, ALEX, ["you merge it", "now"]);
   assertEquals(found.map((f) => [f.index, f.words]), [
     [2, ["you merge it"]],
     [12, ["now"]],
@@ -97,16 +97,16 @@ Deno.test("words split on commas, trimmed, empty ones dropped", () => {
 });
 
 Deno.test("people maps names to user IDs, ignoring bad entries", () => {
-  const people = parsePeople(`mellens=${MARK}, Bea = ${OTHER}, junk, =x`);
-  assertEquals([...people], [["mellens", MARK], ["bea", OTHER]]);
+  const people = parsePeople(`alex=${ALEX}, Bea = ${OTHER}, junk, =x`);
+  assertEquals([...people], [["alex", ALEX], ["bea", OTHER]]);
   assertEquals(parsePeople("example").size, 0);
   assertEquals(parsePeople("").size, 0);
 });
 
 Deno.test("user is an ID, a name in people, or empty for the creator", () => {
-  const people = parsePeople(`mellens=${MARK}`);
-  assertEquals(resolveUser("", people, THREAD), MARK);
+  const people = parsePeople(`alex=${ALEX}`);
+  assertEquals(resolveUser("", people, THREAD), ALEX);
   assertEquals(resolveUser(OTHER, people, THREAD), OTHER);
-  assertEquals(resolveUser("Mellens", people, THREAD), MARK);
+  assertEquals(resolveUser("Alex", people, THREAD), ALEX);
   assertEquals(resolveUser("nobody", people, THREAD), null);
 });

@@ -20,7 +20,7 @@ import {
 } from "./amp_transcript_audit.ts";
 
 const ID = "T-00000000-1111-2222-3333-444444444444";
-const MARK = "user_01AAAAAAAAAAAAAAAAAAAAAAAA";
+const ALEX = "user_01AAAAAAAAAAAAAAAAAAAAAAAA";
 const OTHER = "user_01BBBBBBBBBBBBBBBBBBBBBBBB";
 const NO_PEOPLE = { people: "" };
 
@@ -62,7 +62,7 @@ function say(
   };
 }
 function thread(messages: ExportMessage[]): ThreadExport {
-  return { id: ID, title: "Overnight cleanup", creatorUserID: MARK, messages };
+  return { id: ID, title: "Overnight cleanup", creatorUserID: ALEX, messages };
 }
 function exporting(outcome: ExportOutcome, calls: string[] = []) {
   return stub(behaviour, "exportThread", (id: string) => {
@@ -169,31 +169,31 @@ Deno.test("AC3: only human messages from the named user with the words are quote
     say(1, "user", "You merge it.", { sentAt: 1, fromDeviceID: "d" }),
     say(2, "user", "you merge it", {
       fromExecutorThreadID: "T-y",
-      fromUserID: MARK,
+      fromUserID: ALEX,
     }),
     say(3, "user", "merge it", { fromPuck: true }),
     say(4, "user", "merge it", { fromAutomation: true }),
     say(5, "user", "merge it", { fromUserID: OTHER }),
-    say(6, "user", "Fine, merge it\nafter CI.", { fromUserID: MARK }),
+    say(6, "user", "Fine, merge it\nafter CI.", { fromUserID: ALEX }),
   ]);
   using _s = exporting({ ok: true, thread: t });
   const out = await run(
-    args({ words: "merge it", user: "mellens" }),
-    { people: `mellens=${MARK}` },
+    args({ words: "merge it", user: "alex" }),
+    { people: `alex=${ALEX}` },
   );
-  assertEquals(out.lookedFor, `approvals by ${MARK}: merge it`);
+  assertEquals(out.lookedFor, `approvals by ${ALEX}: merge it`);
   assertEquals(
     out.items.map((
       i,
     ) => [i.kind, i.position, i.messageId, i.at, i.author, i.words, i.message]),
     [
-      ["approval", 2, 101, at(1), MARK, ["merge it"], "You merge it."],
+      ["approval", 2, 101, at(1), ALEX, ["merge it"], "You merge it."],
       [
         "approval",
         7,
         106,
         at(6),
-        MARK,
+        ALEX,
         ["merge it"],
         "Fine, merge it\nafter CI.",
       ],
@@ -201,11 +201,11 @@ Deno.test("AC3: only human messages from the named user with the words are quote
   );
   assertEquals(
     out.items[1].text,
-    `m7 ${at(6)} ${MARK} said "merge it": Fine, merge it ⏎ after CI.`,
+    `m7 ${at(6)} ${ALEX} said "merge it": Fine, merge it ⏎ after CI.`,
   );
   assertEquals(
     ResultSchema.safeParse(
-      await write(args({ words: "merge it", user: "mellens" }), out),
+      await write(args({ words: "merge it", user: "alex" }), out),
     ).error,
     undefined,
   );
@@ -371,4 +371,15 @@ Deno.test("recipe: AC4's empty text and the full answer otherwise", async () => 
   using _s = exporting({ ok: false, reason: "no access" });
   const out = await run(args({}), NO_PEOPLE);
   assertEquals(render(tag, out), out.answer);
+});
+
+Deno.test("the model's version is the manifest's, with an upgrade to it that keeps the settings", () => {
+  const manifest = parse(Deno.readTextFileSync(new URL("../../manifest.yaml", import.meta.url))) as {
+    version: string;
+  };
+  assertEquals(model.version, manifest.version);
+  const upgrades = (model as { upgrades?: { toVersion: string; upgradeAttributes: (o: Record<string, unknown>) => Record<string, unknown> }[] }).upgrades ?? [];
+  const last = upgrades.at(-1);
+  assertEquals(last?.toVersion, model.version);
+  assertEquals(last?.upgradeAttributes({ people: "alex=user_x" }), { people: "alex=user_x" });
 });

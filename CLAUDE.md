@@ -98,7 +98,7 @@ For one Amp thread, list by fixed patterns the destructive shell commands it ran
 
 ## Settings (set once per model instance)
 
-- `people` — Names mapped to Amp user IDs (mellens to user_…), so user can be given as a name; empty by default
+- `people` — Names mapped to Amp user IDs (alex to user_…), so user can be given as a name; empty by default
 
 ## Output
 

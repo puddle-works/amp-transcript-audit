@@ -54,7 +54,7 @@ export const WHEN_EMPTY = "Nothing matching was found in that thread.";
 /** Settings fixed once per model instance by the builder, not the person running it. */
 export const GlobalArgsSchema = z.object({
   people: z.string().default("").describe(
-    "Names mapped to Amp user IDs (mellens to user_…), so user can be given as a name; empty by default",
+    "Names mapped to Amp user IDs (alex to user_…), so user can be given as a name; empty by default",
   ),
 });
 /** The settings, as the run method receives them. */
@@ -274,8 +274,16 @@ interface MethodContext {
 /** The `@puddleworks/amp-transcript-audit` model: one `run` method that writes one result. */
 export const model = {
   type: "@puddleworks/amp-transcript-audit",
-  version: "2026.12.11.1",
+  version: "2026.12.21.1",
   globalArguments: GlobalArgsSchema,
+  upgrades: [
+    {
+      toVersion: "2026.12.21.1",
+      description:
+        "The people setting's example uses a made-up name; no schema change",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+  ],
   resources: {
     result: {
       description:

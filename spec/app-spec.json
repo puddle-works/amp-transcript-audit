@@ -37,7 +37,7 @@
     "settings": [
       {
         "name": "people",
-        "description": "Names mapped to Amp user IDs (mellens to user_…), so user can be given as a name; empty by default",
+        "description": "Names mapped to Amp user IDs (alex to user_…), so user can be given as a name; empty by default",
         "sensitive": false
       }
     ],
@@ -60,7 +60,7 @@
       ],
       "whenEmpty": "Nothing matching was found in that thread."
     },
-    "recordedBy": "Mark Ellens",
+    "recordedBy": "outcome owner",
     "recordedAt": "2026-11-30T17:55:12.057Z"
   },
   "delivery": {

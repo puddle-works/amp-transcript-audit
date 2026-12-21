@@ -57,7 +57,7 @@ Create the model instance the workflow runs:
 
 ```bash
 swamp model create @puddleworks/amp-transcript-audit amp-transcript-audit-model \
-  --global-arg 'people=mellens=user_…'
+  --global-arg 'people=alex=user_…'
 ```
 
 `people` is optional: names mapped to Amp user IDs, `name=user_…` pairs
@@ -75,7 +75,7 @@ Run it:
 ```bash
 swamp workflow run @puddleworks/amp-transcript-audit --input thread=<thread>
 swamp workflow run @puddleworks/amp-transcript-audit --input thread=<thread> \
-  --input 'words=merge it, you merge it' --input user=mellens
+  --input 'words=merge it, you merge it' --input user=alex
 ```
 
 Without `words` it lists the destructive commands the thread ran; with `words`,

@@ -6,7 +6,7 @@
   "settings": [
     {
       "name": "people",
-      "description": "Names mapped to Amp user IDs (mellens to user_…), so user can be given as a name; empty by default",
+      "description": "Names mapped to Amp user IDs (alex to user_…), so user can be given as a name; empty by default",
       "sensitive": false
     }
   ]
