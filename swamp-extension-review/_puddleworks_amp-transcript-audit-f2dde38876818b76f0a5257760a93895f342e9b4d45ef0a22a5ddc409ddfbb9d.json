@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/amp-transcript-audit",
+  "version": "2026.12.11.1",
+  "reviewedAt": "2026-12-21T10:00:21Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Carried from round 8: execute masks thread, words and user before storing args, and the masking test checks the whole stored result. The change adds no credential or permission."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Carried from round 8: nothing is logged; the result is the record."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Carried from round 8: a missing thread, an amp error, a missing amp and a non-export each give one not-found item. Rechecked: a missing thread gives one not-found item. An unclosed backtick or $' reads to the end of the line without throwing."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "48 tests pass. F17 and F18 are fixed: two of the three new must-flag lines and one of the two new must-not-flag lines fail on 1ca87cd. The other two new lines guard behaviour that already worked. The lead's bash comparison has 0 wrong on 760 lines (160 on 1ca87cd). F20 (low, new): $$ right before '...\\' makes $' read as ANSI-C; 1ca87cd flagged echo $$'\\' && git push --force, this commit does not, and no test covers it. It depends on the shell: zsh reads it as this commit does. Accept or document."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Carried from round 8: read-only, one amp threads export per run, safe to rerun."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Carried from round 8; the result shape is unchanged. Real results on both agreed threads are byte-identical to 1ca87cd."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Carried from round 8: amp output is collected, stdin is null, and nothing is left behind or stored."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "The new README text and test lines are made up, with no user ID, home path or host. The README limits are accurate. One is broader than needed (F21, low): the $( … ) in $(( … )) form is missed only inside double quotes."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Carried from round 8: z.object everywhere, with no passthrough."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Carried from round 8: lifetime infinite, garbageCollection 20."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "Carried from round 8: one read-only run method."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "na",
+      "note": "Carried from round 8: it changes nothing outside its own result."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Carried from round 8: one resource, result."
+    },
+    {
+      "id": "data-access",
+      "verdict": "na",
+      "note": "Carried from round 8: it reads no stored state."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "na",
+      "note": "Carried from round 8: first version, 2026.12.11.1."
+    }
+  ]
+}
