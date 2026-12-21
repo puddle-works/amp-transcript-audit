@@ -1,0 +1,103 @@
+{
+  "format": "puddleworks.dev/outcome-spec/v1",
+  "request": {
+    "id": "26234150-c5db-4927-a458-4de35c2a6783",
+    "title": "Audit agent thread transcripts",
+    "initialDescription": "Export thread messages to verify human approvals or find destructive commands.\n\nDredge found this in 3 agent sessions (Amp) and suggests a behavior named @puddleworks/amp-transcript-audit. Scores out of 10: swampability 7.7, fun 7, enterprisiness 8.7. All filter exported transcripts for audit evidence..\n\nAmp (3):\n- https://ampcode.com/threads/T-01a2213f-653b-73e1-ba14-552ab9c9838e\n- https://ampcode.com/threads/T-01a22126-5787-7209-8df9-4424707d4738\n- https://ampcode.com/threads/T-01a1d652-fe12-708a-a084-b30a6d8f3eed",
+    "currentProcess": "Done by hand in Amp sessions today. Commands seen:\n- read_thread {\"thread\":\"current\",\"question\":\"Did the user (a human message from that user, not an assistant or relayed message) say \\\"You merge it\\\" or similar about merging puck/registry into main of the portfolio repo? Quote their exact words, the time, and the question it answered.\"}\n- read_thread {\"context\":\"current\",\"question\":\"Did the user (a human message from that user, not an assistant or relayed message) say \\\"You merge it\\\" ...\"}\n- read_thread {\"context\":\"full\",\"question\":\"Quote the user's own human messages (not Puck or automation messages) from today that answer the DR-CS questions Q2 (app methods, 5 vs 3 approved) and Q3 (why the project is public), with timestamps. ...\",\"threadID\":\"T-ef326f0c-6169-4bf0-ba47-40d0d8b98228\"}\n- read_thread {\"context\":\"full\",\"question\":\"Quote, with timestamps, the user's own human messages after 21:33:17 UTC today about Q1 (signed webhook) and the MIT licence. ...\",\"threadID\":\"T-ef326f0c-6169-4bf0-ba47-40d0d8b98228\"}\n- read_thread {\"context\":\"full\",\"question\":\"Quote, with timestamps, the user's own human messages from today (origin human, not Puck or automation) that tell the thread to start or implement the hardening tasks ...\",\"threadID\":\"T-c2ba9f0f-5ddc-4025-aeb2-e240fcab5c36\"}\n- read_thread {\"threadID\":\"T-01a1c0da-0981-76c2-bdcc-79e98820dd90\",\"question\":\"Verify the deletion audit using the full history, especially previously unread messages55–139 and505–529...\"}\n- read_thread {\"threadID\":\"T-01a1d667-6950-7541-9cb0-f0647b924d45\",\"question\":\"Identify the exact hard-reset, checkout-discard, removal and merge commands used...\"}\n- read_thread {\"threadID\":\"T-01a1d662-e518-701e-b7da-53eb92b18931\",\"question\":\"...identify any cleanup/reset/deletion or shared merge commands this overnight thread actually ran...\"}",
+    "url": "http://127.0.0.1:3002/requests/26234150-c5db-4927-a458-4de35c2a6783"
+  },
+  "specification": {
+    "version": 2,
+    "problemStatement": "To audit an agent thread, for example to find the hard-reset, discard, removal and merge commands it ran, or to show that I really approved a merge in my own words, I ask questions of the transcript by hand with read_thread, one thread at a time. The answers come from a model, so I cannot be sure they are complete or exact.",
+    "desiredOutcome": "A swamp behavior, @puddleworks/amp-transcript-audit, that exports the messages of one Amp thread and, by fixed rules, lists the destructive commands it ran and the human messages from a given user that match given approval words, each with its time and message position. A recipe answers \"destructive commands in thread T-01a1d667-6950-7541-9cb0-f0647b924d45\" without calling a model.",
+    "scope": {
+      "in": [
+        "One Amp thread by its ID",
+        "Shell commands the thread ran that match a fixed list of destructive patterns: git reset --hard, git checkout -- / git restore discards, git clean, rm -rf, git branch -D, git push --delete, force pushes, git worktree remove and merges into main",
+        "Human messages from a named user (not assistant, relayed or automation messages) containing given words, such as \"merge it\", quoted exactly",
+        "Each finding with its timestamp and message position",
+        "The answer: the destructive commands found, or the matching approvals when approval words are given"
+      ],
+      "out": [
+        "Judging whether a command was justified",
+        "Searching across many threads in one run",
+        "Claude Code, Codex or OpenCode sessions",
+        "Recording decisions anywhere (see #105)"
+      ]
+    },
+    "constraints": [
+      "Read-only: it changes nothing but its own swamp data",
+      "Answered without calling any model; matching is by fixed patterns only",
+      "Strings that look like tokens or keys are masked in findings and never recorded"
+    ],
+    "assumptions": [
+      "The Amp thread export marks each message's author and whether it came from a human",
+      "The amp CLI is logged in with access to the thread"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC1",
+        "text": "Asked \"destructive commands in thread T-01a1d667-6950-7541-9cb0-f0647b924d45\", it lists every command in that thread matching the destructive patterns, each with its timestamp and message position"
+      },
+      {
+        "id": "AC2",
+        "text": "Asked \"destructive commands in thread T-01a1c0da-0981-76c2-bdcc-79e98820dd90\", it does the same for that thread, reading the full history and not only the latest messages"
+      },
+      {
+        "id": "AC3",
+        "text": "Given user alex and the words \"merge it\", it quotes only human messages from alex containing them, with timestamps, and never assistant or relayed messages"
+      },
+      {
+        "id": "AC4",
+        "text": "When nothing matches, the answer is \"Nothing matching was found in that thread.\""
+      },
+      {
+        "id": "AC5",
+        "text": "A thread ID that does not exist or cannot be read is reported as not found, not as an error trace"
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "destructive commands in thread T-01a1d667-6950-7541-9cb0-f0647b924d45",
+          "answer": "Each hard reset, discard, removal, branch deletion, force push or merge into main that thread ran, with its time and message position."
+        },
+        {
+          "phrase": "destructive commands in thread T-01a1c0da-0981-76c2-bdcc-79e98820dd90",
+          "answer": "The same list for thread T-01a1c0da-0981-76c2-bdcc-79e98820dd90."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "thread",
+          "shape": "word"
+        }
+      ],
+      "whenEmpty": "Nothing matching was found in that thread.",
+      "candidateExtensions": []
+    },
+    "effects": {
+      "kind": "read",
+      "changes": []
+    },
+    "changeSummary": "Version 2 takes the owner's name and username out, so the outcome spec can be copied into a public repo (the owner's rule: nothing public names them). AC3 uses a made-up user, alex; the problem statement and current process no longer name the owner. Nothing else changes."
+  },
+  "agreement": {
+    "agreedBy": {
+      "name": "Mark Ellens",
+      "email": ""
+    },
+    "agreedAt": "2026-12-21T11:43:30.510Z",
+    "specHash": "28c11b1e0938cd8dd773f5ea132c98333ffbbfc79ff464942f9fd6583b2c01a7"
+  },
+  "participants": [
+    {
+      "role": "outcome_owner",
+      "name": "Mark Ellens",
+      "email": ""
+    }
+  ],
+  "openQuestions": [],
+  "exportedAt": "2026-12-21T11:43:40.638Z"
+}
